@@ -1,0 +1,29 @@
+{
+  "phase": "phase1c_cpu_joblib",
+  "timestamp": "2025-12-06T16:37:58.170547",
+  "timings": {
+    "data_loading": 4.460137367248535,
+    "filtering": 2.614680051803589,
+    "missing_values": 0.30844688415527344,
+    "date_conversion": 0.10339021682739258,
+    "save_data": 9.50880765914917,
+    "total": 23.360589742660522
+  },
+  "joblib_config": {
+    "n_jobs": 16,
+    "backend": "multiprocessing",
+    "chunk_strategy": "parallel_read_chunks"
+  },
+  "comparison": {
+    "phase1a_time": 25.05115032196045,
+    "phase1b_time": 107.52425813674927,
+    "phase1c_time": 23.360589742660522,
+    "speedup_vs_serial": 1.0723680608205137,
+    "speedup_vs_dask": 4.602805807611576,
+    "efficiency_percent": 6.702300380128211
+  },
+  "dataset_info": {
+    "final_rows": 1310946,
+    "output_size_mb": 231.89347457885742
+  }
+}

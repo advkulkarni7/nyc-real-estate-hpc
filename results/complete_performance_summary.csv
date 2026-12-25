@@ -1,0 +1,22 @@
+Phase,Configuration,Time,Accuracy
+Preprocessing,Serial,25.1s,-
+Preprocessing,Dask (16),107.5s,-
+Preprocessing,joblib (16),23.4s,-
+XGBoost CPU,1 thread,12.9s,R²=0.9941
+XGBoost CPU,56 threads,2.8s,R²=0.9941
+XGBoost GPU,1 GPU,9.9s,R²=0.9948
+XGBoost GPU,2 GPUs,10.1s,R²=0.9948
+XGBoost GPU,4 GPUs,9.2s,R²=0.9948
+PyTorch CPU DDP,4 proc,46.7min,R²=0.9998
+PyTorch CPU DDP,16 proc,13.5min,-
+PyTorch CPU DDP,56 proc,17.7min,-
+PyTorch CPU FSDP2,4 proc,44.0min,R²=0.9998
+PyTorch CPU FSDP2,16 proc,20.4min,-
+PyTorch CPU FSDP2,56 proc,28.5min,-
+PyTorch GPU DDP,1 GPU,111.7s,R²=0.9994
+PyTorch GPU DDP,2 GPUs,78.3s,R²=0.9992
+PyTorch GPU DDP,4 GPUs,53.0s,R²=0.9934
+PyTorch GPU FSDP2,1 GPU,111.7s,R²=0.9994
+PyTorch GPU FSDP2,2 GPUs,106.8s,R²=0.9984
+PyTorch GPU FSDP2,4 GPUs,68.7s,R²=0.9993
+HPO GPU,GridSearchCV,34.1min,R²=0.9960

@@ -1,0 +1,14 @@
+# Data files are too large for GitHub; see "Data" in README.md for how to recreate them
+data/
+nyc-property-sales.csv
+
+# Improved tree models exceed GitHub's file limit; rebuild with python improved/train_gbm.py
+models/improved/xgb_final.json
+models/improved/catboost_final.cbm
+models/improved/lgb_final.txt
+
+# Python and notebook clutter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+catboost_info/

@@ -1,0 +1,414 @@
+{
+  "rows_in": 1310946,
+  "rows_out": 1233681,
+  "duplicates_removed": 77265,
+  "duplicates_by_year": {
+    "2004": 4,
+    "2005": 2,
+    "2006": 2,
+    "2007": 8,
+    "2008": 4,
+    "2009": 4,
+    "2010": 2,
+    "2011": 3,
+    "2012": 2,
+    "2014": 4,
+    "2015": 2,
+    "2016": 3,
+    "2017": 1,
+    "2022": 20748,
+    "2023": 56476
+  },
+  "rows_by_year": {
+    "2003": 72483,
+    "2004": 83200,
+    "2005": 82751,
+    "2006": 76401,
+    "2007": 70701,
+    "2008": 55683,
+    "2009": 43458,
+    "2010": 40109,
+    "2011": 44340,
+    "2012": 48442,
+    "2013": 55893,
+    "2014": 55984,
+    "2015": 58239,
+    "2016": 57380,
+    "2017": 59135,
+    "2018": 55333,
+    "2019": 54476,
+    "2020": 42387,
+    "2021": 69125,
+    "2022": 64664,
+    "2023": 43497
+  },
+  "bulk_share_by_year_pct": {
+    "2003": 5.5,
+    "2004": 3.49,
+    "2005": 1.88,
+    "2006": 1.78,
+    "2007": 1.63,
+    "2008": 1.42,
+    "2009": 1.23,
+    "2010": 0.99,
+    "2011": 1.0,
+    "2012": 1.22,
+    "2013": 1.23,
+    "2014": 1.11,
+    "2015": 1.13,
+    "2016": 1.12,
+    "2017": 1.07,
+    "2018": 1.15,
+    "2019": 8.27,
+    "2020": 8.6,
+    "2021": 8.68,
+    "2022": 9.16,
+    "2023": 9.96
+  },
+  "leaky_columns_dropped": [
+    "PRICE_PER_SQFT",
+    "PRICE_PER_UNIT",
+    "PRICE_VS_NEIGHBORHOOD",
+    "PRICE_VS_BOROUGH",
+    "PRICE_VS_ZIP",
+    "IS_UNDERVALUED",
+    "BOROUGH_AVG_PRICE",
+    "NEIGHBORHOOD_AVG_PRICE",
+    "ZIP_AVG_PRICE",
+    "BUILDING_CLASS_AVG_PRICE"
+  ],
+  "class_labels_before": 54,
+  "class_codes_after": 48,
+  "groups": {
+    "house": [
+      "01",
+      "02",
+      "03"
+    ],
+    "condo": [
+      "04",
+      "12",
+      "13",
+      "15",
+      "16"
+    ],
+    "coop": [
+      "09",
+      "10",
+      "17"
+    ]
+  },
+  "classes": [
+    {
+      "CLASS_CODE": "01",
+      "CLASS_NAME": "01 ONE FAMILY DWELLINGS",
+      "PROPERTY_GROUP": "house",
+      "n": 261938
+    },
+    {
+      "CLASS_CODE": "10",
+      "CLASS_NAME": "10 COOPS - ELEVATOR APARTMENTS",
+      "PROPERTY_GROUP": "coop",
+      "n": 243111
+    },
+    {
+      "CLASS_CODE": "02",
+      "CLASS_NAME": "02 TWO FAMILY DWELLINGS",
+      "PROPERTY_GROUP": "house",
+      "n": 213146
+    },
+    {
+      "CLASS_CODE": "13",
+      "CLASS_NAME": "13 CONDOS - ELEVATOR APARTMENTS",
+      "PROPERTY_GROUP": "condo",
+      "n": 204121
+    },
+    {
+      "CLASS_CODE": "03",
+      "CLASS_NAME": "03 THREE FAMILY DWELLINGS",
+      "PROPERTY_GROUP": "house",
+      "n": 54248
+    },
+    {
+      "CLASS_CODE": "09",
+      "CLASS_NAME": "09 COOPS - WALKUP APARTMENTS",
+      "PROPERTY_GROUP": "coop",
+      "n": 48963
+    },
+    {
+      "CLASS_CODE": "07",
+      "CLASS_NAME": "07 RENTALS - WALKUP APARTMENTS",
+      "PROPERTY_GROUP": "other",
+      "n": 41742
+    },
+    {
+      "CLASS_CODE": "04",
+      "CLASS_NAME": "04 TAX CLASS 1 CONDOS",
+      "PROPERTY_GROUP": "condo",
+      "n": 25369
+    },
+    {
+      "CLASS_CODE": "17",
+      "CLASS_NAME": "17 CONDO COOPS",
+      "PROPERTY_GROUP": "coop",
+      "n": 23929
+    },
+    {
+      "CLASS_CODE": "15",
+      "CLASS_NAME": "15 CONDOS - 2-10 UNIT RESIDENTIAL",
+      "PROPERTY_GROUP": "condo",
+      "n": 19599
+    },
+    {
+      "CLASS_CODE": "12",
+      "CLASS_NAME": "12 CONDOS - WALKUP APARTMENTS",
+      "PROPERTY_GROUP": "condo",
+      "n": 15265
+    },
+    {
+      "CLASS_CODE": "22",
+      "CLASS_NAME": "22 STORE BUILDINGS",
+      "PROPERTY_GROUP": "other",
+      "n": 11262
+    },
+    {
+      "CLASS_CODE": "05",
+      "CLASS_NAME": "05 TAX CLASS 1 VACANT LAND",
+      "PROPERTY_GROUP": "other",
+      "n": 10790
+    },
+    {
+      "CLASS_CODE": "14",
+      "CLASS_NAME": "14 RENTALS - 4-10 UNIT",
+      "PROPERTY_GROUP": "other",
+      "n": 8153
+    },
+    {
+      "CLASS_CODE": "29",
+      "CLASS_NAME": "29 COMMERCIAL GARAGES",
+      "PROPERTY_GROUP": "other",
+      "n": 7173
+    },
+    {
+      "CLASS_CODE": "08",
+      "CLASS_NAME": "08 RENTALS - ELEVATOR APARTMENTS",
+      "PROPERTY_GROUP": "other",
+      "n": 5044
+    },
+    {
+      "CLASS_CODE": "28",
+      "CLASS_NAME": "28 COMMERCIAL CONDOS",
+      "PROPERTY_GROUP": "other",
+      "n": 4913
+    },
+    {
+      "CLASS_CODE": "44",
+      "CLASS_NAME": "44 CONDO PARKING",
+      "PROPERTY_GROUP": "other",
+      "n": 4853
+    },
+    {
+      "CLASS_CODE": "31",
+      "CLASS_NAME": "31 COMMERCIAL VACANT LAND",
+      "PROPERTY_GROUP": "other",
+      "n": 4014
+    },
+    {
+      "CLASS_CODE": "21",
+      "CLASS_NAME": "21 OFFICE BUILDINGS",
+      "PROPERTY_GROUP": "other",
+      "n": 3829
+    },
+    {
+      "CLASS_CODE": "30",
+      "CLASS_NAME": "30 WAREHOUSES",
+      "PROPERTY_GROUP": "other",
+      "n": 3656
+    },
+    {
+      "CLASS_CODE": "27",
+      "CLASS_NAME": "27 FACTORIES",
+      "PROPERTY_GROUP": "other",
+      "n": 3226
+    },
+    {
+      "CLASS_CODE": "43",
+      "CLASS_NAME": "43 CONDO OFFICE BUILDINGS",
+      "PROPERTY_GROUP": "other",
+      "n": 2095
+    },
+    {
+      "CLASS_CODE": "41",
+      "CLASS_NAME": "41 TAX CLASS 4 - OTHER",
+      "PROPERTY_GROUP": "other",
+      "n": 1429
+    },
+    {
+      "CLASS_CODE": "47",
+      "CLASS_NAME": "47 CONDO NON-BUSINESS STORAGE",
+      "PROPERTY_GROUP": "other",
+      "n": 1335
+    },
+    {
+      "CLASS_CODE": "06",
+      "CLASS_NAME": "06 TAX CLASS 1 - OTHER",
+      "PROPERTY_GROUP": "other",
+      "n": 1295
+    },
+    {
+      "CLASS_CODE": "37",
+      "CLASS_NAME": "37 RELIGIOUS FACILITIES",
+      "PROPERTY_GROUP": "other",
+      "n": 1216
+    },
+    {
+      "CLASS_CODE": "45",
+      "CLASS_NAME": "45 CONDO HOTELS",
+      "PROPERTY_GROUP": "other",
+      "n": 1057
+    },
+    {
+      "CLASS_CODE": "11",
+      "CLASS_NAME": "11 SPECIAL CONDO BILLING LOTS",
+      "PROPERTY_GROUP": "other",
+      "n": 1015
+    },
+    {
+      "CLASS_CODE": "46",
+      "CLASS_NAME": "46 CONDO STORE BUILDINGS",
+      "PROPERTY_GROUP": "other",
+      "n": 905
+    },
+    {
+      "CLASS_CODE": "16",
+      "CLASS_NAME": "16 CONDOS - 2-10 UNIT WITH COMMERCIAL UNIT",
+      "PROPERTY_GROUP": "condo",
+      "n": 857
+    },
+    {
+      "CLASS_CODE": "25",
+      "CLASS_NAME": "25 LUXURY HOTELS",
+      "PROPERTY_GROUP": "other",
+      "n": 822
+    },
+    {
+      "CLASS_CODE": "23",
+      "CLASS_NAME": "23 LOFT BUILDINGS",
+      "PROPERTY_GROUP": "other",
+      "n": 683
+    },
+    {
+      "CLASS_CODE": "26",
+      "CLASS_NAME": "26 OTHER HOTELS",
+      "PROPERTY_GROUP": "other",
+      "n": 501
+    },
+    {
+      "CLASS_CODE": "32",
+      "CLASS_NAME": "32 HOSPITAL AND HEALTH FACILITIES",
+      "PROPERTY_GROUP": "other",
+      "n": 488
+    },
+    {
+      "CLASS_CODE": "33",
+      "CLASS_NAME": "33 EDUCATIONAL FACILITIES",
+      "PROPERTY_GROUP": "other",
+      "n": 456
+    },
+    {
+      "CLASS_CODE": "35",
+      "CLASS_NAME": "35 INDOOR PUBLIC AND CULTURAL FACILITIES",
+      "PROPERTY_GROUP": "other",
+      "n": 359
+    },
+    {
+      "CLASS_CODE": "38",
+      "CLASS_NAME": "38 ASYLUMS AND HOMES",
+      "PROPERTY_GROUP": "other",
+      "n": 167
+    },
+    {
+      "CLASS_CODE": "",
+      "CLASS_NAME": "",
+      "PROPERTY_GROUP": "other",
+      "n": 119
+    },
+    {
+      "CLASS_CODE": "48",
+      "CLASS_NAME": "48 CONDO TERRACES/GARDENS/CABANAS",
+      "PROPERTY_GROUP": "other",
+      "n": 116
+    },
+    {
+      "CLASS_CODE": "36",
+      "CLASS_NAME": "36 OUTDOOR RECREATIONAL FACILITIES",
+      "PROPERTY_GROUP": "other",
+      "n": 105
+    },
+    {
+      "CLASS_CODE": "34",
+      "CLASS_NAME": "34 THEATRES",
+      "PROPERTY_GROUP": "other",
+      "n": 87
+    },
+    {
+      "CLASS_CODE": "42",
+      "CLASS_NAME": "42 CONDO CULTURAL/MEDICAL/EDUCATIONAL/ETC",
+      "PROPERTY_GROUP": "other",
+      "n": 83
+    },
+    {
+      "CLASS_CODE": "49",
+      "CLASS_NAME": "49 CONDO WAREHOUSES/FACTORY/INDUS",
+      "PROPERTY_GROUP": "other",
+      "n": 63
+    },
+    {
+      "CLASS_CODE": "18",
+      "CLASS_NAME": "18 TAX CLASS 3 - UNTILITY PROPERTIES",
+      "PROPERTY_GROUP": "other",
+      "n": 40
+    },
+    {
+      "CLASS_CODE": "39",
+      "CLASS_NAME": "39 TRANSPORTATION FACILITIES",
+      "PROPERTY_GROUP": "other",
+      "n": 23
+    },
+    {
+      "CLASS_CODE": "40",
+      "CLASS_NAME": "40 SELECTED GOVERNMENTAL FACILITIES",
+      "PROPERTY_GROUP": "other",
+      "n": 20
+    },
+    {
+      "CLASS_CODE": "24",
+      "CLASS_NAME": "24 TAX CLASS 4 - UTILITY BUREAU PROPERTIES",
+      "PROPERTY_GROUP": "other",
+      "n": 1
+    }
+  ],
+  "unit_sqft_missing_pct_by_year": {
+    "2003": 99.5,
+    "2004": 99.4,
+    "2005": 99.6,
+    "2006": 99.7,
+    "2007": 99.8,
+    "2008": 99.8,
+    "2009": 99.8,
+    "2010": 99.8,
+    "2011": 99.8,
+    "2012": 99.8,
+    "2013": 99.9,
+    "2014": 99.8,
+    "2015": 99.8,
+    "2016": 99.9,
+    "2017": 99.8,
+    "2018": 54.8,
+    "2019": 45.8,
+    "2020": 46.3,
+    "2021": 0.0,
+    "2022": 0.0,
+    "2023": 0.0
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "phase": "phase1a_cpu_serial",
+  "timestamp": "2025-12-06T16:35:37.630862",
+  "timings": {
+    "data_loading": 5.595679759979248,
+    "filtering": 3.13387393951416,
+    "missing_values": 0.29369521141052246,
+    "date_conversion": 0.12211728096008301,
+    "save_data": 9.508453130722046,
+    "total": 25.05115032196045
+  },
+  "dataset_info": {
+    "final_rows": 1310946,
+    "final_columns": 21,
+    "memory_gb": 0.990496214479208,
+    "output_size_mb": 231.8647346496582
+  }
+}

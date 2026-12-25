@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NYC sales parallelization study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#e6f0eb);--ink2:light-dark(#555555,#9db1a8);
+--em:light-dark(#00a86b,#0b4a33);--pk:light-dark(#ffd6e0,#3a1526);--blk:light-dark(#0b0b0b,#010a06);
+--a:light-dark(#00a86b,#16b67a);--b:light-dark(#a3195b,#b93a75);--mute:light-dark(#cfcfcf,#34463e);
+--grid:light-dark(#ececec,#16281f);--axis:light-dark(#bdbdbd,#3c5147);--line:light-dark(rgba(0,0,0,.12),rgba(255,255,255,.14));
+--font:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,4.6vw,52px);max-width:14ch}
+h2{font-size:clamp(28px,3.4vw,40px);max-width:20ch;margin-bottom:16px}
+h3{font-size:18px;line-height:1.25}
+p{margin:0 0 12px;max-width:66ch}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}
+
+/* hero */
+.top{display:grid;grid-template-columns:minmax(0,1fr)}
+.em{background:var(--em);display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+.em .lede{font-size:clamp(17px,1.6vw,19px);margin-top:20px}
+.by{font-size:15px;margin:0}
+.heroc{margin:0}
+.heroc h3{margin-bottom:4px}
+.cap{font-size:14px;color:var(--ink2);margin:0 0 14px}
+.pk{background:var(--pk)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:24px 32px}
+.figs b{display:block;font-size:clamp(36px,4vw,48px);font-weight:800;line-height:1}
+.figs span{display:block;font-size:15px;margin-top:8px;max-width:30ch}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding-inline:max(5vw,16px);max-width:calc(1240px + 10vw);margin:0 auto}
+nav a{flex:none;text-decoration:none;font-weight:600;font-size:15px;padding:12px 10px;min-height:44px;display:flex;align-items:center}
+nav a:hover{color:var(--a)}
+@media(max-width:899px){nav{position:static}}
+
+/* sections */
+section{border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:56px}}
+.note{font-size:14px;color:var(--ink2)}
+.stat{display:flex;flex-wrap:wrap;gap:20px 36px;margin:20px 0}
+.stat>div{flex:1 1 8.5em}.stat b{display:block;font-size:34px;font-weight:800;line-height:1}
+.stat span{font-size:14px;color:var(--ink2)}
+figure{margin:0}
+figure+figure{margin-top:36px}
+
+/* charts */
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--ink2);margin-bottom:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend i.ln{height:2px;width:18px;border-radius:0;vertical-align:4px}
+.legend i.dash{height:0;width:18px;border-top:2px dashed var(--ink2);background:none;vertical-align:4px;border-radius:0}
+.a{background:var(--a)}.b{background:var(--b)}.m{background:var(--mute)}
+.r{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:12px;align-items:center;padding:4px 0;border-radius:4px}
+.r:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.lab{font-size:14px;line-height:1.3}
+.track{position:relative;height:24px}
+.bar{position:absolute;top:4px;height:16px;left:0;border-radius:0 4px 4px 0}
+.val{position:absolute;top:0;line-height:24px;font-size:14px;font-weight:600;white-space:nowrap}
+.div .track::before{content:"";position:absolute;left:var(--c);top:-4px;bottom:-4px;width:1px;background:var(--axis)}
+.bar.up{background:var(--a)}.bar.dn{background:var(--b);border-radius:4px 0 0 4px}
+.axis .track{height:20px}.axis .track::before{display:none}
+.axis .track span{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--ink2)}
+.seg{position:absolute;top:4px;height:16px;left:0;display:flex;gap:2px}
+.seg i{display:block;height:100%}.seg i:last-child{border-radius:0 4px 4px 0}
+.pair .track{height:44px}.pair .bar{height:16px}.pair .bar+.val{top:0}
+.pair .bar.s2{top:24px}.pair .val.s2{top:20px}
+.panels{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:700px){.panels{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.panels .r{grid-template-columns:minmax(0,34%) minmax(0,1fr)}
+.cols{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:2px;height:170px;align-items:end;border-bottom:1px solid var(--axis)}
+.cols i{display:block;border-radius:4px 4px 0 0}
+.xl{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));font-size:13px;color:var(--ink2);margin-top:4px}
+.xl span{justify-self:center;white-space:nowrap}
+.boro .r{grid-template-columns:minmax(0,26%) minmax(0,1fr) minmax(0,1fr)}
+.boro .hd{font-size:13px;color:var(--ink2)}
+svg{display:block;width:100%;overflow:visible}
+svg text{font:13px var(--font);fill:var(--ink2)}
+svg .gl{stroke:var(--grid);stroke-width:1}
+svg .ax{stroke:var(--axis);stroke-width:1}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:16px 0 8px}
+.ctl label{font-weight:600;font-size:15px}
+.ctl input{flex:1 1 200px;accent-color:var(--a);height:44px;font-size:16px}
+.ctl output{font-weight:800;font-size:20px;min-width:4.5ch}
+button{font:600 15px var(--font);min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.grid .g{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.grid .lab{flex:0 0 9.5em;font-size:15px}
+.chip{display:inline-block;min-width:3.2em;text-align:center;padding:6px 10px;border-radius:6px;border:1px solid var(--line)}
+.chip.on{background:var(--a);border-color:var(--a);color:#fff;font-weight:800}
+.pkbox{background:var(--pk);padding:20px 22px;border-radius:4px;margin:20px 0}
+.pkbox p:last-child{margin:0}
+.chg{margin:20px 0}.chg div{padding:12px 0;border-top:1px solid var(--line)}.chg h3{margin-bottom:4px}.chg p{margin:0;font-size:15px}
+.lessons{background:var(--em)}
+.ls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 40px;margin-top:24px}
+.ls b{display:block;font-size:clamp(30px,3vw,40px);font-weight:800;line-height:1}
+.ls h3{margin:10px 0 6px}
+.ls p{font-size:15px;margin:0}
+dl{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 24px;margin:0}
+@media(min-width:600px){dl{grid-template-columns:minmax(0,11em) minmax(0,1fr)}}
+dl.files{display:block}dl.files dd{margin-bottom:12px}dt{font-weight:600}dd{margin:0 0 8px;color:var(--ink2)}
+code{font-size:14px;overflow-wrap:anywhere}
+ul.notes{padding-left:20px;margin:0;max-width:80ch}ul.notes li{margin-bottom:8px}
+details{margin-top:12px;font-size:14px}
+summary{cursor:pointer;color:var(--ink2);min-height:32px;display:flex;align-items:center}
+table{border-collapse:collapse;margin-top:8px}
+th,td{text-align:left;padding:6px 14px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600}
+footer{background:var(--blk);color:#e9e9e9}
+footer p{margin:0 0 6px;font-size:15px}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35;padding:7px 10px;border-radius:6px;max-width:280px;opacity:0;transition:opacity .12s}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){#tip{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="em band">
+      <div>
+        <p class="by">CSYE 7105 &middot; Team 20 &middot; Final project</p>
+        <h1>Parallelism paid off only when there was enough work to split</h1>
+        <p class="lede">We timed one machine-learning pipeline on 1.3 million New York City property sales, from plain pandas to 56 CPU cores and four GPUs, and measured where the extra hardware helped and where it got in the way.</p>
+      </div>
+      <p class="by">Sandigaru Vikram Reddy and Kulkarni Advait &middot; Instructor: Prof. Handan Liu</p>
+    </div>
+    <figure class="band heroc">
+      <h3>Speedup in each experiment</h3>
+      <p class="cap">Times faster than that experiment's own baseline, on a log scale. Bars to the left of 1&times; mean the parallel version was slower.</p>
+      <div id="hero"></div>
+    </figure>
+  </div>
+  <div class="pk band"><div class="wrap figs" id="figs"></div></div>
+</header>
+
+<nav><div class="scroll">
+  <a href="#data">Data</a><a href="#preprocessing">Preprocessing</a><a href="#xgboost">XGBoost</a><a href="#gpu">CPU vs GPU</a><a href="#pytorch">PyTorch</a><a href="#tuning">Tuning</a><a href="#accuracy">Accuracy</a><a href="#lessons">Lessons</a><a href="#setup">Setup</a>
+</div></nav>
+
+<section id="data" class="band"><div class="wrap two">
+  <div>
+    <h2>Two million raw records became 1.23 million unique sales</h2>
+    <p id="dataText"></p>
+    <p>Models trained on sales up to 2021, were checked on 2022 and were tested on 2023, so no future sale leaked into training.</p>
+    <figure>
+      <h3>Sales and median price by borough</h3>
+      <div class="boro" id="boro"></div>
+    </figure>
+  </div>
+  <div>
+    <figure>
+      <h3>Sales per year</h3>
+      <div class="legend"><span><i class="a"></i>Training years</span><span><i class="b"></i>Validation (2022) and test (2023)</span></div>
+      <div id="sales"></div>
+    </figure>
+    <figure>
+      <h3>Median sale price per year</h3>
+      <svg id="price" role="img" aria-label="Median sale price per year, 2003 to 2023"></svg>
+    </figure>
+  </div>
+</div></section>
+
+<section id="preprocessing" class="band"><div class="wrap two">
+  <div>
+    <h2>Preprocessing: plain pandas beat the parallel versions</h2>
+    <p id="preText"></p>
+    <p>Preprocessing here was bound by reading and writing files. Extra workers can't make a disk faster, and Dask also paid for building and scheduling its task graph.</p>
+  </div>
+  <figure>
+    <h3>Preprocessing time by method</h3>
+    <div class="legend"><span><i class="a"></i>Reading and writing the CSV</span><span><i class="b"></i>Cleaning (filters, missing values, dates)</span><span><i class="m"></i>Other steps</span></div>
+    <div id="pre"></div>
+  </figure>
+</div></section>
+
+<section id="xgboost" class="band"><div class="wrap two">
+  <div>
+    <h2>XGBoost on CPU: gains stopped at 16 threads</h2>
+    <p id="xgbText"></p>
+    <p>Amdahl's law says the part of a job that can't run in parallel sets a ceiling on speedup. Drag the slider to see which parallel share fits the measured points.</p>
+    <div class="stat" id="xgbStat"></div>
+    <p class="note" id="amdNote"></p>
+  </div>
+  <figure>
+    <h3>Speedup versus CPU threads</h3>
+    <div class="legend"><span><i class="ln a"></i>Measured</span><span><i class="dash"></i>Amdahl's law model</span><span><i class="ln m"></i>Ideal (linear)</span></div>
+    <svg id="amd" role="img" aria-label="XGBoost speedup versus CPU threads with an Amdahl's law curve"></svg>
+    <div class="ctl">
+      <label for="p">Parallel share, p</label>
+      <input type="range" id="p" min="50" max="99" step="0.5">
+      <output id="pout" for="p"></output>
+      <button id="fit" type="button">Best fit</button>
+    </div>
+    <p id="pread"></p>
+    <div id="amdTable"></div>
+  </figure>
+</div></section>
+
+<section id="gpu" class="band"><div class="wrap two">
+  <div>
+    <h2>One GPU lost to 16 CPU threads</h2>
+    <p id="gpuText"></p>
+    <p class="note" id="gpuNote"></p>
+  </div>
+  <figure>
+    <h3>XGBoost training time, 100 trees</h3>
+    <div class="legend"><span><i class="a"></i>CPU</span><span><i class="b"></i>GPU</span></div>
+    <div id="xgbTime"></div>
+  </figure>
+</div></section>
+
+<section id="pytorch" class="band"><div class="wrap two">
+  <div>
+    <h2>PyTorch: DDP outscaled FSDP2, and GPUs beat CPUs</h2>
+    <p id="torchText"></p>
+    <p>DDP copies the whole model to every worker and averages gradients. FSDP2 splits the model's parameters across workers to save memory, which helps when a model is too big for one device. Our network has only 14,465 parameters, so the splitting mostly added overhead.</p>
+    <p class="note">GPU times include starting the worker processes. Epoch time is total time divided by epochs: 20 on CPU, 10 on GPU.</p>
+    <p id="mlpText"></p>
+  </div>
+  <figure>
+    <h3>Seconds per training epoch</h3>
+    <div class="legend"><span><i class="a"></i>DDP</span><span><i class="b"></i>FSDP2</span><span><i class="m"></i>One GPU, no distribution</span></div>
+    <div class="panels">
+      <div><p class="cap">CPU, Gloo backend (each panel has its own scale)</p><div id="tcpu"></div></div>
+      <div><p class="cap">GPU, NCCL backend, Tesla P100</p><div id="tgpu"></div></div>
+    </div>
+    <div id="torchTable"></div>
+  </figure>
+</div></section>
+
+<section id="tuning" class="band"><div class="wrap two">
+  <div>
+    <h2>Tuning: 405 model fits in 34 minutes on one GPU</h2>
+    <p>A grid search tried every combination of four XGBoost settings, three values each, with 5-fold cross-validation. That's 81 combinations and 405 fits. More GPUs wouldn't have helped, because scikit-learn's GridSearchCV ran the fits one after another.</p>
+    <div class="stat" id="hpoStat"></div>
+  </div>
+  <figure>
+    <h3>The search grid, with the winning value of each setting</h3>
+    <div class="grid" id="grid"></div>
+    <p class="note" style="margin-top:12px">These settings were chosen while the leaked features below were still in the data, so the improved models were tuned again on 2022 sales.</p>
+  </figure>
+</div></section>
+
+<section id="accuracy" class="band"><div class="wrap two">
+  <div>
+    <h2>Accuracy: from a leaked 0.99 to an honest model</h2>
+    <p id="leakText"></p>
+    <div class="chg" id="changes"></div>
+    <div class="pkbox"><p id="leakBox"></p></div>
+    <p class="note" id="scopeText"></p>
+    <p id="limitText"></p>
+  </div>
+  <div>
+    <figure>
+      <h3>R² on 2023 single-property sales, step by step</h3>
+      <div class="legend"><span><i class="m"></i>Reference</span><span><i class="a"></i>Improved models</span></div>
+      <div id="acc"></div>
+      <p class="note" id="blendNote" style="margin-top:12px"></p>
+    </figure>
+    <figure>
+      <h3>R² by property type, 2023 single-property sales</h3>
+      <div class="legend"><span><i class="m"></i>First leak-free model</span><span><i class="a"></i>Final model</span></div>
+      <div id="segs"></div>
+    </figure>
+    <figure>
+      <h3>2022 validation vs 2023 test, before the city-valuation adjustment</h3>
+      <div id="vt"></div>
+      <p class="note" id="explNote" style="margin-top:12px"></p>
+    </figure>
+    <figure>
+      <h3>Predicted versus actual price, final model</h3>
+      <p class="cap" id="scatCap"></p>
+      <svg id="scat" role="img" aria-label="Scatter of predicted versus actual 2023 sale prices on log scales"></svg>
+    </figure>
+    <figure>
+      <h3>Typical error by borough, final model</h3>
+      <div id="boroErr"></div>
+    </figure>
+  </div>
+</div></section>
+
+<section id="lessons" class="band lessons"><div class="wrap">
+  <h2>What we learned</h2>
+  <div class="ls" id="ls"></div>
+</div></section>
+
+<section id="setup" class="band"><div class="wrap two">
+  <div>
+    <h2>Setup and code</h2>
+    <dl>
+      <dt>CPU</dt><dd>56-core Intel Xeon node, 128 GB RAM</dd>
+      <dt>GPU</dt><dd>4 &times; NVIDIA Tesla P100, 12 GB each</dd>
+      <dt>Software</dt><dd>XGBoost 2.1.4, PyTorch 2.5.1 (NCCL on GPU, Gloo on CPU), Dask, joblib, pandas, scikit-learn</dd>
+      <dt>Data</dt><dd>NYC Department of Finance property sales, 2003&ndash;2023</dd>
+      <dt>Improved models</dt><dd>Laptop with an AMD Ryzen 5 4600H and an NVIDIA GeForce GTX 1650 (4 GB): XGBoost 3.5, LightGBM 4.7, CatBoost 1.2, PyTorch 2.14. Only accuracy is reported from this machine, not timing.</dd>
+    </dl>
+  </div>
+  <div>
+    <h3 style="margin-bottom:12px">Where each result comes from</h3>
+    <dl class="files">
+      <dt><code>phase1_cpu_baselines.ipynb</code></dt><dd>Preprocessing (serial, Dask, joblib), feature engineering, XGBoost CPU scaling</dd>
+      <dt><code>xgboost_gpu.py</code></dt><dd>XGBoost on GPU</dd>
+      <dt><code>Xgboost_hpo_gpu.py</code></dt><dd>GridSearchCV tuning on one GPU</dd>
+      <dt><code>phase4_*.py</code></dt><dd>PyTorch DDP and FSDP2 on 4 to 56 CPU processes</dd>
+      <dt><code>pytorch_gpu.py</code></dt><dd>PyTorch DDP and FSDP2 on 1, 2 and 4 GPUs</dd>
+      <dt><code>retrain_no_leakage.py</code></dt><dd>First leak-free retrain, showing the leak</dd>
+      <dt><code>improved/</code></dt><dd>Cleaning, leak-free features, the four improved models and the final 2023 scores</dd>
+      <dt><code>showcase/build.py</code></dt><dd>Builds this page from <code>results/timings</code> and <code>results/improved</code></dd>
+    </dl>
+  </div>
+</div></section>
+
+<section id="notes" class="band"><div class="wrap">
+  <h2>Notes on the numbers</h2>
+  <p>This page uses the saved result files. Where the written report or slides differ, the files win:</p>
+  <ul class="notes" id="notes"></ul>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p>Understanding NYC Real Estate Market using Parallelization Techniques &middot; CSYE 7105, Team 20</p>
+  <p>Sandigaru Vikram Reddy and Kulkarni Advait &middot; Instructor: Prof. Handan Liu</p>
+</div></footer>
+
+<div id="tip" role="status" aria-live="polite"></div>
+<script id="payload" type="application/json">__DATA__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById("payload").textContent);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fx = (v, d = 1) => v.toFixed(d);
+const num = v => Math.round(v).toLocaleString('en-US');
+const money = v => v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : '$' + Math.round(v / 1e3) + 'K';
+const tbl = (head, rows) => `<details><summary>Show the numbers</summary><div class="scroll"><table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+const set = (id, html) => { $(id).innerHTML = html; };
+const txt = (id, s) => { $(id).textContent = s; };
+// Horizontal bars: rows [{label, value, text, cls, tip}]
+const bars = (rows, max) => rows.map(r => { const w = r.value / max * 100; return `<div class="r" tabindex="0" data-tip="${esc(r.tip)}"><span class="lab">${esc(r.label)}</span><div class="track"><i class="bar ${r.cls}" style="width:${w}%"></i><b class="val" style="left:calc(${w}% + 6px)">${esc(r.text)}</b></div></div>`; }).join('');
+
+// ---------- derived numbers ----------
+const pre = D.pre, X = D.xgbCpu, base = X[0][1];
+const sp = X.map(r => base / r[1]);
+const at = t => X.find(r => r[0] === t)[1];
+const gpu1 = D.xgbGpu['1gpu'].time;
+const tc = D.torchCpu, tg = D.torchGpu;
+const cpuEpoch = Math.min(...Object.values(tc.ddp), ...Object.values(tc.fsdp2)) / 20;
+const gpu4Epoch = tg.ddp_4gpu / 10;
+const amd = (p, n) => 1 / ((1 - p) + p / n);
+let fitP = 0.5, best = Infinity;
+for (let p = 0.5; p < 0.9995; p += 0.0005) { const e = X.reduce((s, r, i) => s + (amd(p, r[0]) - sp[i]) ** 2, 0); if (e < best) { best = e; fitP = p; } }
+const stages = t => { const read = t.data_loading, write = t.save_data, clean = t.filtering + t.missing_values + t.date_conversion; return { read, write, clean, other: Math.max(0, t.total - read - write - clean) }; };
+
+// ---------- hero ----------
+const hero = [
+  ['PyTorch: 4 GPUs (DDP) vs the best CPU run, per epoch', cpuEpoch / gpu4Epoch, `${fx(gpu4Epoch)} s per epoch on 4 GPUs vs ${fx(cpuEpoch)} s on 16 CPU processes`],
+  ['XGBoost: 16 CPU threads vs 1', base / at(16), `${fx(at(16), 2)} s vs ${fx(base, 2)} s`],
+  ['PyTorch on CPU: 16 vs 4 processes (DDP)', tc.ddp[4] / tc.ddp[16], `${fx(tc.ddp[16] / 60)} min vs ${fx(tc.ddp[4] / 60)} min for 20 epochs`],
+  ['PyTorch: 4 GPUs vs 1 (DDP)', tg.single_gpu / tg.ddp_4gpu, `${fx(tg.ddp_4gpu)} s vs ${fx(tg.single_gpu)} s for 10 epochs`],
+  ['PyTorch: 4 GPUs vs 1 (FSDP2)', tg.single_gpu / tg.fsdp2_4gpu, `${fx(tg.fsdp2_4gpu)} s vs ${fx(tg.single_gpu)} s for 10 epochs`],
+  ['XGBoost: 1 GPU vs 1 CPU thread', base / gpu1, `${fx(gpu1, 2)} s vs ${fx(base, 2)} s`],
+  ['Preprocessing: joblib, 16 processes vs serial', pre.serial.total / pre.joblib.total, `${fx(pre.joblib.total)} s vs ${fx(pre.serial.total)} s`],
+  ['XGBoost: 1 GPU vs 16 CPU threads', at(16) / gpu1, `${fx(gpu1, 2)} s on the GPU vs ${fx(at(16), 2)} s on 16 threads`],
+  ['Preprocessing: Dask, 64 threads vs serial', pre.serial.total / pre.dask.total, `${fx(pre.dask.total)} s vs ${fx(pre.serial.total)} s`]
+];
+const lo = Math.log(0.2), hi = Math.log(16), pos = v => (Math.log(v) - lo) / (hi - lo) * 100, c1 = pos(1);
+set('hero', `<div class="div" style="--c:${c1}%">` + hero.map(([l, v, t]) => {
+  const up = v >= 1, left = up ? c1 : pos(v), w = Math.abs(pos(v) - c1);
+  return `<div class="r" tabindex="0" data-tip="${esc(t)}"><span class="lab">${esc(l)}</span><div class="track"><i class="bar ${up ? 'up' : 'dn'}" style="left:${left}%;width:${w}%"></i><b class="val" style="left:calc(${up ? pos(v) : c1}% + 6px)">${fx(v, v < 1 ? 2 : 1)}&times;</b></div></div>`;
+}).join('') + `<div class="r axis" aria-hidden="true"><span></span><div class="track">${[0.5, 1, 2, 4, 8].map(t => `<span style="left:${pos(t)}%">${t}&times;</span>`).join('')}</div></div></div>`
+  + tbl(['Experiment', 'Speedup', 'Times'], hero.map(([l, v, t]) => [l, fx(v, 2) + '×', t])));
+
+set('figs', [
+  [fx(sp[sp.length - 1]) + '×', `XGBoost speedup from 56 CPU threads. 16 threads already gave ${fx(base / at(16))}×.`],
+  [fx(cpuEpoch / gpu4Epoch) + '×', 'faster neural-network training per epoch on 4 GPUs than the best CPU setup'],
+  [fx(pre.dask.total / pre.serial.total) + '×', 'slower preprocessing with Dask than with plain pandas'],
+  ['R² ' + fx(D.improved.segments['One-family homes'].final.r2, 2), `on 2023 one-family home sales, typical error ${fx(D.improved.segments['One-family homes'].final.median_ape_pct)}%, after removing leaked features`]
+].map(([b, s]) => `<div><b>${b}</b><span>${esc(s)}</span></div>`).join(''));
+
+// ---------- data ----------
+const E = D.eda, yrs = E.years;
+txt('dataText', `The raw file held ${num(D.rawRows)} sales. Removing missing and zero prices and sales outside $100K–$20M left ${num(D.clean.rows_in)}. The processed file also repeated most 2022–2023 sales; removing ${num(D.clean.duplicates_removed)} duplicate records left ${num(E.rows)} unique sales. Feature engineering grew the ${D.features.original_columns} original columns to ${D.features.total_features}.`);
+const ymax = Math.max(...yrs.map(y => y[1]));
+set('sales', `<div class="cols">${yrs.map(([y, n]) => `<i class="${y <= 2021 ? 'a' : 'b'}" style="height:${n / ymax * 100}%" tabindex="0" data-tip="${y}: ${num(n)} sales${y === 2022 ? ' (validation)' : y === 2023 ? ' (test)' : ''}"></i>`).join('')}</div><div class="xl" aria-hidden="true">${yrs.map(([y], i) => y % 5 === 3 ? `<span style="grid-column:${i + 1}">${y}</span>` : '').join('')}</div>`
+  + tbl(['Year', 'Sales', 'Median price'], yrs.map(([y, n, m]) => [y, num(n), '$' + num(m)])));
+const B = E.boroughs, bmaxN = Math.max(...B.map(b => b[1])) * 1.45, bmaxP = Math.max(...B.map(b => b[2])) * 1.45;
+set('boro', `<div class="r hd"><span>Borough</span><span>Sales</span><span>Median price</span></div>` + B.map(([n, c, m]) => `<div class="r" tabindex="0" data-tip="${esc(n)}: ${num(c)} sales, median $${num(m)}"><span class="lab">${esc(n)}</span><div class="track"><i class="bar a" style="width:${c / bmaxN * 100}%"></i><b class="val" style="left:calc(${c / bmaxN * 100}% + 6px)">${fx(c / 1e3, 0)}K</b></div><div class="track"><i class="bar a" style="width:${m / bmaxP * 100}%"></i><b class="val" style="left:calc(${m / bmaxP * 100}% + 6px)">${money(m)}</b></div></div>`).join(''));
+
+// SVG helpers
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, text) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${esc(v)}"`).join(' ')}>${text == null ? '' : esc(text)}</${tag}>`;
+
+const drawPrice = () => {
+  const s = $('price'), W = s.clientWidth || 600, H = 220, m = { l: 48, r: 56, t: 12, b: 28 };
+  const x = y => m.l + (y - 2003) / 20 * (W - m.l - m.r), y = v => H - m.b - v / 1e6 * (H - m.t - m.b);
+  let g = '';
+  [0, 250e3, 500e3, 750e3, 1e6].forEach(v => { g += el('line', { class: v ? 'gl' : 'ax', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }) + el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, v ? money(v) : '$0'); });
+  [2003, 2008, 2013, 2018, 2023].forEach(t => { g += el('text', { x: x(t), y: H - 8, 'text-anchor': 'middle' }, t); });
+  g += el('polyline', { points: yrs.map(([t, , v]) => `${x(t)},${y(v)}`).join(' '), fill: 'none', stroke: 'var(--a)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+  const f = yrs[0], l = yrs[yrs.length - 1], pk = yrs.reduce((a, b) => b[2] > a[2] ? b : a);
+  [f, pk].forEach(p => { g += el('circle', { cx: x(p[0]), cy: y(p[2]), r: 4, fill: 'var(--a)', stroke: 'var(--bg)', 'stroke-width': 2 }); });
+  g += el('text', { x: x(f[0]) + 8, y: y(f[2]) + 18, style: 'fill:var(--ink)' }, money(f[2]));
+  g += el('text', { x: x(pk[0]), y: y(pk[2]) - 10, 'text-anchor': 'middle', style: 'fill:var(--ink)' }, money(pk[2]) + ' in ' + pk[0]);
+  const step = (W - m.l - m.r) / 20;
+  yrs.forEach(([t, , v]) => { g += el('rect', { x: x(t) - step / 2, y: m.t, width: step, height: H - m.t - m.b, fill: 'transparent', 'data-tip': `${t}: median $${num(v)}` }); });
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('height', H); s.innerHTML = g;
+};
+
+// ---------- preprocessing ----------
+const P = [['Serial pandas', pre.serial], ['joblib, 16 processes', pre.joblib], ['Dask, 16 workers × 4 threads', pre.dask]];
+const pmax = Math.max(...P.map(p => p[1].total)) * 1.18;
+set('pre', P.map(([l, t]) => { const s = stages(t), w = t.total / pmax * 100;
+  return `<div class="r" tabindex="0" data-tip="${esc(`${l}: read ${fx(s.read)} s, clean ${fx(s.clean)} s, write ${fx(s.write)} s, other ${fx(s.other)} s`)}"><span class="lab">${esc(l)}</span><div class="track"><div class="seg" style="width:${w}%"><i class="a" style="flex:${s.read}"></i><i class="b" style="flex:${s.clean}"></i><i class="a" style="flex:${s.write}"></i><i class="m" style="flex:${s.other}"></i></div><b class="val" style="left:calc(${w}% + 6px)">${fx(t.total)} s</b></div></div>`; }).join('')
+  + tbl(['Method', 'Read', 'Clean', 'Write', 'Other', 'Total'], P.map(([l, t]) => { const s = stages(t); return [l, fx(s.read), fx(s.clean), fx(s.write), fx(s.other), fx(t.total)]; })));
+const ss = stages(pre.serial), ds = stages(pre.dask);
+txt('preText', `In the serial run, reading and writing the CSV took ${fx(ss.read + ss.write)} of ${fx(pre.serial.total)} seconds and cleaning took ${fx(ss.clean)}. joblib with 16 processes saved ${fx(pre.serial.total - pre.joblib.total)} seconds. Dask took ${fx(pre.dask.total)} seconds: filling missing values alone took ${fx(pre.dask.missing_values)} s against ${fx(pre.serial.missing_values)} s in pandas.`);
+
+// ---------- XGBoost CPU + Amdahl ----------
+txt('xgbText', `Training 100 trees took ${fx(base, 2)} s on one thread and ${fx(at(16), 2)} s on 16, a ${fx(base / at(16), 2)}× speedup. Going to 56 threads barely moved it: ${fx(at(56), 2)} s.`);
+set('xgbStat', [[`${fx(fitP * 100, 0)}%`, 'of the work runs in parallel, by best fit'], [`${fx(1 / (1 - fitP))}×`, 'ceiling that this predicts'], [`${fx(sp[sp.length - 1] / 56 * 100, 0)}%`, 'parallel efficiency at 56 threads']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join(''));
+txt('amdNote', `The report quoted 93% parallel and a 14× ceiling. A 93% curve predicts ${fx(amd(0.93, 56))}× at 56 threads, far above the measured ${fx(sp[sp.length - 1], 2)}×, so the fitted ${fx(fitP * 100, 0)}% is the better estimate.`);
+set('amdTable', tbl(['Threads', 'Time (s)', 'Speedup', 'Efficiency'], X.map((r, i) => [r[0], fx(r[1], 2), fx(sp[i], 2) + '×', fx(sp[i] / r[0] * 100, 0) + '%'])));
+const pin = $('p');
+pin.value = fx(fitP * 100, 1);
+const drawAmd = () => {
+  const p = +pin.value / 100, s = $('amd'), W = s.clientWidth || 600, H = 300, m = { l: 36, r: 16, t: 12, b: 34 }, ymax = 12;
+  const x = n => m.l + Math.log2(n) / 6 * (W - m.l - m.r), y = v => H - m.b - Math.min(v, ymax) / ymax * (H - m.t - m.b);
+  let g = '';
+  for (let v = 0; v <= ymax; v += 2) g += el('line', { class: v ? 'gl' : 'ax', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }) + el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, v + '×');
+  [1, 4, 8, 16, 32, 56].forEach(n => { g += el('text', { x: x(n), y: H - 12, 'text-anchor': 'middle' }, n); });
+  g += el('text', { x: W - m.r, y: H - 12 + 14, 'text-anchor': 'end' }, 'CPU threads (log scale)');
+  const curve = f => { const pts = []; for (let k = 0; k <= 120; k++) { const n = Math.min(2 ** (k / 20), 56), v = f(n); pts.push(`${x(n)},${y(v)}`); if (v > ymax || n === 56) break; } return pts.join(' '); };
+  g += el('polyline', { points: curve(n => n), fill: 'none', stroke: 'var(--mute)', 'stroke-width': 2 });
+  g += el('polyline', { points: curve(n => amd(p, n)), fill: 'none', stroke: 'var(--ink2)', 'stroke-width': 2, 'stroke-dasharray': '6 5' });
+  g += el('polyline', { points: X.map((r, i) => `${x(r[0])},${y(sp[i])}`).join(' '), fill: 'none', stroke: 'var(--a)', 'stroke-width': 2 });
+  X.forEach((r, i) => { g += el('circle', { cx: x(r[0]), cy: y(sp[i]), r: 5, fill: 'var(--a)', stroke: 'var(--bg)', 'stroke-width': 2 }); });
+  const li = X.length - 1;
+  g += el('text', { x: x(56) - 8, y: y(sp[li]) + 22, 'text-anchor': 'end', style: 'fill:var(--ink);font-weight:600' }, fx(sp[li], 2) + '× measured');
+  X.forEach((r, i) => { g += el('circle', { cx: x(r[0]), cy: y(sp[i]), r: 14, fill: 'transparent', tabindex: 0, 'data-tip': `${r[0]} thread${r[0] > 1 ? 's' : ''}: ${fx(sp[i], 2)}× measured, ${fx(amd(p, r[0]), 2)}× predicted at p = ${pin.value}%` }); });
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('height', H); s.innerHTML = g;
+  $('pout').textContent = (+pin.value).toFixed(1) + '%';
+  txt('pread', `At p = ${(+pin.value).toFixed(1)}%, Amdahl's law predicts ${fx(amd(p, 56), 2)}× at 56 threads and a ceiling of ${fx(1 / (1 - p))}× however many cores you add. Measured at 56 threads: ${fx(sp[li], 2)}×.`);
+};
+pin.addEventListener('input', drawAmd);
+$('fit').addEventListener('click', () => { pin.value = fx(fitP * 100, 1); drawAmd(); });
+
+// ---------- CPU vs GPU ----------
+const xt = [...X.map(r => ({ label: `CPU, ${r[0]} thread${r[0] > 1 ? 's' : ''}`, value: r[1], cls: 'a' })), { label: 'GPU, one Tesla P100', value: gpu1, cls: 'b' }]
+  .sort((a, b) => b.value - a.value).map(r => ({ ...r, text: fx(r.value, 2) + ' s', tip: `${r.label}: ${fx(r.value, 2)} s` }));
+set('xgbTime', bars(xt, Math.max(...xt.map(r => r.value)) * 1.2) + tbl(['Device', 'Training time (s)'], xt.map(r => [r.label, fx(r.value, 2)])));
+txt('gpuText', `A Tesla P100 trained the same 100 trees in ${fx(gpu1, 2)} s: ${fx(base / gpu1, 2)}× faster than one CPU thread, but ${fx(gpu1 / at(16), 1)}× slower than 16 threads. With 100 shallow trees there is too little work to keep a GPU busy, so fixed overheads dominate.`);
+txt('gpuNote', `The "2 GPU" and "4 GPU" runs (${fx(D.xgbGpu['2gpu'].time, 2)} s and ${fx(D.xgbGpu['4gpu'].time, 2)} s) ran on a single device: XGBoost needs Dask to train across several GPUs. They returned identical predictions, so they aren't shown as multi-GPU results.`);
+
+// ---------- PyTorch ----------
+const cpuR = [4, 16, 32, 56].map(n => ({ label: `${n} processes`, d: tc.ddp[n] / 20, f: tc.fsdp2[n] / 20 }));
+const gpuR = [{ label: '1 GPU', one: tg.single_gpu / 10 }, { label: '2 GPUs', d: tg.ddp_2gpu / 10, f: tg.fsdp2_2gpu / 10 }, { label: '4 GPUs', d: tg.ddp_4gpu / 10, f: tg.fsdp2_4gpu / 10 }];
+const pair = (rows) => { const max = Math.max(...rows.flatMap(r => [r.d || 0, r.f || 0, r.one || 0])) * 1.3;
+  return rows.map(r => { const w = v => v / max * 100;
+    const inner = r.one != null
+      ? `<i class="bar m" style="width:${w(r.one)}%"></i><b class="val" style="left:calc(${w(r.one)}% + 6px)">${fx(r.one)} s</b>`
+      : `<i class="bar a" style="width:${w(r.d)}%"></i><b class="val" style="left:calc(${w(r.d)}% + 6px)">${fx(r.d)} s</b><i class="bar b s2" style="width:${w(r.f)}%"></i><b class="val s2" style="left:calc(${w(r.f)}% + 6px)">${fx(r.f)} s</b>`;
+    const tip = r.one != null ? `${r.label}: ${fx(r.one)} s per epoch` : `${r.label}: DDP ${fx(r.d)} s, FSDP2 ${fx(r.f)} s per epoch`;
+    return `<div class="r${r.one != null ? '' : ' pair'}" tabindex="0" data-tip="${esc(tip)}"><span class="lab">${esc(r.label)}</span><div class="track">${inner}</div></div>`; }).join(''); };
+set('tcpu', pair(cpuR)); set('tgpu', pair(gpuR));
+set('torchTable', tbl(['Setup', 'DDP (s/epoch)', 'FSDP2 (s/epoch)'], [...cpuR.map(r => ['CPU, ' + r.label, fx(r.d), fx(r.f)]), ...gpuR.map(r => r.one != null ? ['GPU, 1 GPU (plain)', fx(r.one), '–'] : ['GPU, ' + r.label, fx(r.d), fx(r.f)])]));
+txt('torchText', `At 4 CPU processes FSDP2 was slightly faster (${fx(tc.fsdp2[4] / 20)} vs ${fx(tc.ddp[4] / 20)} s per epoch), but DDP pulled ahead from 16 processes on and was fastest there (${fx(tc.ddp[16] / 60)} minutes for 20 epochs). More processes made it slower: 56 took ${fx((tc.ddp[56] / tc.ddp[16] - 1) * 100, 0)}% longer than 16. On GPU, DDP scaled to ${fx(tg.single_gpu / tg.ddp_4gpu, 2)}× on 4 GPUs (${fx(tg.single_gpu / tg.ddp_4gpu / 4 * 100, 0)}% efficiency), at ${fx(gpu4Epoch)} s per epoch against ${fx(cpuEpoch)} s for the best CPU run.`);
+
+// ---------- tuning ----------
+const G = [['Tree depth', 'max_depth', [5, 7, 9]], ['Learning rate', 'learning_rate', [0.01, 0.1, 0.2]], ['Trees', 'n_estimators', [50, 100, 200]], ['Min child weight', 'min_child_weight', [1, 3, 5]]];
+set('grid', G.map(([l, k, vs]) => `<div class="g"><span class="lab">${l}</span>${vs.map(v => `<span class="chip${D.hpo.best_params[k] === v ? ' on' : ''}">${v}</span>`).join('')}</div>`).join(''));
+set('hpoStat', [[fx(D.hpo.time_s / 60) + ' min', 'total on one Tesla P100'], [fx(D.hpo.time_s / 405) + ' s', 'per model fit'], ['81 × 5', 'combinations × folds']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join(''));
+
+// ---------- accuracy ----------
+const IM = D.improved, PR = IM.progression, LK = IM.leaky, SEG = IM.segments, CL = D.clean, A2 = D.acc2, BG = A2.groups;
+const rg = g => `${(g.r2 < 0 ? '−' : '') + fx(Math.abs(g.r2), 2)} (${(g.r2_lo < 0 ? '−' : '') + fx(Math.abs(g.r2_lo), 2)}${g.r2_lo < 0 ? ' to ' : '–'}${fx(g.r2_hi, 2)})`;
+const eg = g => `${fx(g.median_ape_pct)}% (${fx(g.median_ape_lo)}–${fx(g.median_ape_hi)}%)`;
+const r2t = v => (v < 0 ? '−' : '') + fx(Math.abs(v), 2);
+const STEPS = [
+  ['Original features (leaked, not valid)', LK, 'm', 'Rebuilds the sale price from its inputs; scored on the original, duplicated 2023 rows'],
+  ['First leak-free model', PR.first_leak_free_model.single, 'm', 'Original 21 columns minus the leaked ones, no cleaning'],
+  ['XGBoost, laptop GPU', PR.xgb.single, 'a', ''],
+  ['LightGBM', PR.lgb.single, 'a', ''],
+  ['CatBoost', PR.cb.single, 'a', ''],
+  ['PyTorch network, laptop GPU', PR.mlp.single, 'a', ''],
+  ['Blend, before the city-valuation adjustment', PR.blend.single, 'a', `Weights: ${Object.entries(IM.blend_weights).map(([k, v]) => ({ xgb: 'XGBoost', lgb: 'LightGBM', cb: 'CatBoost', mlp: 'PyTorch' }[k]) + ' ' + v).join(', ')}`],
+  ['Final: blend + city-valuation adjustment', PR.final.single, 'a', IM.valuation_adjustment_groups.length ? 'Valuation adjustment used for: ' + IM.valuation_adjustment_groups.join(', ') : 'Valuation adjustment did not help on 2022, so not used']
+];
+set('acc', bars(STEPS.map(([l, r, c, n]) => ({ label: l, value: Math.max(0, r.r2), cls: c, text: 'R² ' + r2t(r.r2), tip: `${l}: R² ${r2t(r.r2)}, typical error ${fx(r.median_ape_pct)}%, ${fx(r.within20_pct ?? r.within_20pct, 0)}% within 20%${n ? '. ' + n : ''}` })), 1.25)
+  + tbl(['Model', 'R²', 'R² (log price)', 'Typical error', 'Within 20%'], STEPS.map(([l, r]) => [l, r2t(r.r2), r.r2_log != null ? r2t(r.r2_log) : '–', fx(r.median_ape_pct) + '%', fx(r.within20_pct ?? r.within_20pct, 0) + '%'])));
+const segRows = Object.entries(SEG);
+set('segs', segRows.map(([n, v]) => { const w = x => Math.max(0, x) / 1.25 * 100, a = v.first_leak_free_model.r2, f = v.final.r2;
+  return `<div class="r pair" tabindex="0" data-tip="${esc(`${n}: R² ${r2t(a)} → ${rg(BG[n])}, typical error ${fx(v.first_leak_free_model.median_ape_pct)}% → ${eg(BG[n])} (${num(v.final.n)} sales; 95% ranges)`)}"><span class="lab">${esc(n)}</span><div class="track"><i class="bar m" style="width:${w(a)}%"></i><b class="val" style="left:calc(${w(a)}% + 6px)">${r2t(a)}</b><i class="bar a s2" style="width:${w(f)}%"></i><b class="val s2" style="left:calc(${w(f)}% + 6px)">${r2t(f)}</b></div></div>`; }).join('')
+  + tbl(['Property type', '2023 sales', 'R² before', 'R² final (95% range)', 'Typical error (95% range)', 'Within 20%'], segRows.map(([n, v]) => [n, num(v.final.n), r2t(v.first_leak_free_model.r2), rg(BG[n]), eg(BG[n]), fx(v.final.within20_pct, 0) + '%'])));
+const VTN = { xgb: 'XGBoost', lgb: 'LightGBM', cb: 'CatBoost', mlp: 'PyTorch network', blend: 'Blend' };
+set('vt', `<div class="scroll"><table><thead><tr><th>Model</th><th>2022 R²</th><th>2023 R²</th></tr></thead><tbody>${Object.entries(A2.vt).map(([k, v]) => `<tr><td>${esc(VTN[k])}</td><td>${fx(v.r2_2022, 3)}</td><td>${fx(v.r2_2023, 3)}</td></tr>`).join('')}</tbody></table></div>`);
+txt('explNote', A2.text.exploration);
+txt('blendNote', A2.text.blend);
+txt('leakText', `Ten engineered features were built from the sale price itself, or from averages that included the 2022–2023 test years: price per square foot, price compared with the borough average and so on. With them, XGBoost scored R² ${fx(LK.r2, 3)}. That isn't prediction; for every row, two of the inputs multiply back to the exact sale price. We removed them, then rebuilt the model honestly:`);
+const d23 = CL.duplicates_by_year['2023'] || 0, bulk23 = CL.bulk_share_by_year_pct['2023'];
+set('changes', [
+  ['Cleaned the data', `Removed ${num(CL.duplicates_removed)} duplicate records (${num(d23)} of them in 2023), merged ${CL.class_labels_before} building-class labels into ${CL.class_codes_after} classes, fixed condo and co-op square footage, and set aside bulk deals (${fx(bulk23)}% of 2023 sales), where one price covers several units.`],
+  ['Added leak-free features', 'The previous sale of the same property, the neighborhood\'s median price over the past 12 months, the building and tax class at the time of sale, and the city\'s published valuation for 2022–2023 sales. Each uses only information from before the sale.'],
+  ['Trained better models', `XGBoost and a ${num(D.mlp.parameters)}-parameter PyTorch network on a laptop GeForce GTX 1650, plus LightGBM and CatBoost, blended with weights chosen on 2022 sales${IM.blend_weights.mlp === 0 ? ' (the network got no weight: the tree models were better)' : ''}. The final pipeline scored 2023 once, at the end (see how 2023 was used, below the 2022-vs-2023 table).`]
+].map(([h, p]) => `<div><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join(''));
+const F = PR.final.single, one = SEG['One-family homes'].final;
+txt('leakBox', `On 2023 single-property sales the final model reaches R² ${fx(BG['All single-property sales'].r2, 2)} (95% range ${fx(BG['All single-property sales'].r2_lo, 2)}–${fx(BG['All single-property sales'].r2_hi, 2)}; ${fx(F.r2_log, 2)} on log prices), with a typical error of ${eg(BG['All single-property sales'])} and ${fx(F.within20_pct, 0)}% of sales within 20% of the price. For one-family homes: R² ${rg(BG['One-family homes'])}, typical error ${eg(BG['One-family homes'])}.`);
+txt('scopeText', `“Single-property” means bulk deals are left out of training and of these scores. ${A2.text.bulk} ${A2.text.range}`);
+txt('limitText', `Two groups stay hard. Bulk deals (${num(PR.final.bulk.n)} sales in 2023) record one price for several units, so no unit-level price exists to predict: their typical error is ${fx(PR.final.bulk.median_ape_pct)}%. Co-op apartments have no unit size in public data (R² ${fx(SEG['Co-op apartments'].final.r2, 2)}). Across all 2023 sales, bulk deals included, R² is ${rg(BG['All 2023 sales, bulk deals included'])}.`);
+txt('scatCap', `${num(IM.sample.actual.length)} randomly chosen 2023 single-property sales, log scales. Points on the diagonal are exact predictions.`);
+const drawScat = () => {
+  const s = $('scat'), W = s.clientWidth || 500, H = Math.min(W, 380), m = { l: 52, r: 12, t: 8, b: 40 };
+  const lo = Math.log10(8e4), hi = Math.log10(2.5e7), sc = (v, a, b) => a + (Math.log10(Math.min(Math.max(v, 8e4), 2.5e7)) - lo) / (hi - lo) * (b - a);
+  const x = v => sc(v, m.l, W - m.r), y = v => sc(v, H - m.b, m.t);
+  let g = '';
+  [1e5, 1e6, 1e7].forEach(v => { g += el('line', { class: 'gl', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }) + el('line', { class: 'gl', y1: m.t, y2: H - m.b, x1: x(v), x2: x(v) }) + el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, money(v)) + el('text', { x: x(v), y: H - m.b + 18, 'text-anchor': 'middle' }, money(v)); });
+  g += el('text', { x: W - m.r, y: H - 4, 'text-anchor': 'end' }, 'Actual sale price');
+  g += el('text', { x: m.l + 4, y: m.t + 12 }, 'Predicted');
+  g += IM.sample.actual.map((a, i) => `<circle cx="${x(a).toFixed(1)}" cy="${y(IM.sample.predicted[i]).toFixed(1)}" r="2.5" fill="var(--a)" fill-opacity=".35"/>`).join('');
+  g += el('line', { x1: x(8e4), y1: y(8e4), x2: x(2.5e7), y2: y(2.5e7), stroke: 'var(--ink)', 'stroke-width': 1.5 });
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('height', H); s.innerHTML = g;
+};
+const BE = Object.entries(IM.boroughs).sort((a, b) => a[1].median_ape_pct - b[1].median_ape_pct);
+set('boroErr', bars(BE.map(([n, b]) => ({ label: n, value: b.median_ape_pct, cls: 'a', text: fx(b.median_ape_pct) + '%', tip: `${n}: typical error ${fx(b.median_ape_pct)}%, R² ${r2t(b.r2)}, ${num(b.n)} sales in 2023` })), Math.max(...BE.map(([, b]) => b.median_ape_pct)) * 1.35)
+  + tbl(['Borough', '2023 sales', 'Typical error', 'Within 20%', 'R²'], BE.map(([n, b]) => [n, num(b.n), fx(b.median_ape_pct) + '%', fx(b.within20_pct, 0) + '%', r2t(b.r2)])));
+txt('mlpText', `Without the leaked features, a larger version of this network, with learned embeddings for neighborhood, ZIP and building class (${num(D.mlp.parameters)} parameters), was retrained on a laptop GeForce GTX 1650. It scores R² ${fx(PR.mlp.single.r2, 2)} on 2023 single-property sales; see Accuracy below.`);
+
+// ---------- lessons ----------
+set('ls', [
+  [fx(pre.dask.total / pre.serial.total) + '× slower', 'Find the bottleneck first', 'Preprocessing was mostly file reading and writing. Dask added scheduling overhead and lost to plain pandas.'],
+  [fx(1 / (1 - fitP)) + '× ceiling', 'Expect a ceiling', `About ${fx((1 - fitP) * 100, 0)}% of XGBoost's work stayed serial, which caps speedup near ${fx(1 / (1 - fitP))}×. We reached ${fx(sp[sp.length - 1], 1)}×.`],
+  [fx(cpuEpoch / gpu4Epoch) + '× faster', 'GPUs need enough work', `A GPU was ${fx(gpu1 / at(16), 1)}× slower than 16 CPU threads on 100 small trees, but 4 GPUs trained the neural network ${fx(cpuEpoch / gpu4Epoch)}× faster per epoch.`],
+  ['14,465 parameters', 'Match the method to the model', 'FSDP2 is built for models too big for one device. On our small network, DDP was faster everywhere except at 4 CPU processes, and its lead grew with more workers.'],
+  ['R² ' + fx(LK.r2, 3) + ' → ' + fx(F.r2, 2), 'Check features for leakage', `Features built from the target made accuracy look near-perfect. After removing them, cleaning duplicates and adding honest features, the model predicts one-family homes with R² ${fx(one.r2, 2)}.`]
+].map(([b, h, p]) => `<div><b>${esc(b)}</b><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join(''));
+
+// ---------- notes ----------
+set('notes', [
+  `Amdahl's law: the report gives 93% parallel and a 14× ceiling. Fitting the measured speedups gives ${fx(fitP * 100, 0)}% and ${fx(1 / (1 - fitP))}×.`,
+  'XGBoost "multi-GPU": the 2 and 4 GPU runs used one device, as their identical predictions show.',
+  'PyTorch accuracy per GPU count: the saved figures came from separate single-GPU retrains, not from the DDP or FSDP2 models, so this page doesn\'t compare them.',
+  `Tuning: the saved run found depth 9, learning rate 0.1, 100 trees and min child weight 5, with a test error of $${num(D.hpo.test_mae)} and a cross-validation error of $${num(D.hpo.best_cv_mae)}. The slides list 200 trees, min child weight 3 and $24,621, which match no saved result, and the report calls the $${num(D.hpo.test_mae)} test error a cross-validation error.`,
+  'Library versions: the report says XGBoost 3.1.1 and PyTorch 2.8; the run logs show 2.1.4 and 2.5.1.',
+  `Rows and threads: the filtered dataset has ${num(D.clean.rows_in)} rows, not 1,305,946, and the Dask run used 16 workers × 4 threads = 64 threads.`,
+  `Duplicates: the processed file repeated most 2022–2023 sales (2023 had 99,973 rows but ${num(IM.test_rows)} unique sales). The speed results were measured on the original ${num(D.clean.rows_in)} rows, which doesn't change what they show; all accuracy results here use the de-duplicated data.`,
+  `Accuracy: every R² above 0.99 in the report and slides comes from the leaked features described above. The PyTorch R² of 0.999 has the same cause.`
+].map(s => `<li>${esc(s)}</li>`).join(''));
+
+// ---------- drawing, tooltips ----------
+const draws = [['price', drawPrice], ['amd', drawAmd], ['scat', drawScat]];
+const ro = new ResizeObserver(entries => { for (const e of entries) { const d = draws.find(([id]) => id === e.target.id); if (d) d[1](); } });
+draws.forEach(([id]) => ro.observe($(id)));
+const tip = $('tip');
+const showTip = (t, cx, cy) => { tip.textContent = t; tip.style.opacity = 1; const r = tip.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(cx + 14, innerWidth - r.width - 8)) + 'px'; tip.style.top = Math.max(8, cy - r.height - 12) + 'px'; };
+document.addEventListener('pointermove', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) showTip(t.getAttribute('data-tip'), e.clientX, e.clientY); else tip.style.opacity = 0; });
+document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) { const r = t.getBoundingClientRect(); showTip(t.getAttribute('data-tip'), r.left + r.width / 2, r.top); } else tip.style.opacity = 0; });
+document.addEventListener('focusout', () => { tip.style.opacity = 0; });
+addEventListener('scroll', () => { tip.style.opacity = 0; }, { passive: true });
+}
+</script>
+</body>
+</html>

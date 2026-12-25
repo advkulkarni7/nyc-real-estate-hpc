@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NYC sales parallelization study</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#e6f0eb);--ink2:light-dark(#555555,#9db1a8);
+--em:light-dark(#00a86b,#0b4a33);--pk:light-dark(#ffd6e0,#3a1526);--blk:light-dark(#0b0b0b,#010a06);
+--a:light-dark(#00a86b,#16b67a);--b:light-dark(#a3195b,#b93a75);--mute:light-dark(#cfcfcf,#34463e);
+--grid:light-dark(#ececec,#16281f);--axis:light-dark(#bdbdbd,#3c5147);--line:light-dark(rgba(0,0,0,.12),rgba(255,255,255,.14));
+--font:"Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font);overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,4.6vw,52px);max-width:14ch}
+h2{font-size:clamp(28px,3.4vw,40px);max-width:20ch;margin-bottom:16px}
+h3{font-size:18px;line-height:1.25}
+p{margin:0 0 12px;max-width:66ch}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.scroll{overflow-x:auto}
+
+/* hero */
+.top{display:grid;grid-template-columns:minmax(0,1fr)}
+.em{background:var(--em);display:flex;flex-direction:column;justify-content:space-between;gap:28px}
+.em .lede{font-size:clamp(17px,1.6vw,19px);margin-top:20px}
+.by{font-size:15px;margin:0}
+.heroc{margin:0}
+.heroc h3{margin-bottom:4px}
+.cap{font-size:14px;color:var(--ink2);margin:0 0 14px}
+.pk{background:var(--pk)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:24px 32px}
+.figs b{display:block;font-size:clamp(36px,4vw,48px);font-weight:800;line-height:1}
+.figs span{display:block;font-size:15px;margin-top:8px;max-width:30ch}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding-inline:max(5vw,16px);max-width:calc(1240px + 10vw);margin:0 auto}
+nav a{flex:none;text-decoration:none;font-weight:600;font-size:15px;padding:12px 10px;min-height:44px;display:flex;align-items:center}
+nav a:hover{color:var(--a)}
+@media(max-width:899px){nav{position:static}}
+
+/* sections */
+section{border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:56px}}
+.note{font-size:14px;color:var(--ink2)}
+.stat{display:flex;flex-wrap:wrap;gap:20px 36px;margin:20px 0}
+.stat>div{flex:1 1 8.5em}.stat b{display:block;font-size:34px;font-weight:800;line-height:1}
+.stat span{font-size:14px;color:var(--ink2)}
+figure{margin:0}
+figure+figure{margin-top:36px}
+
+/* charts */
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--ink2);margin-bottom:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend i.ln{height:2px;width:18px;border-radius:0;vertical-align:4px}
+.legend i.dash{height:0;width:18px;border-top:2px dashed var(--ink2);background:none;vertical-align:4px;border-radius:0}
+.a{background:var(--a)}.b{background:var(--b)}.m{background:var(--mute)}
+.r{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:12px;align-items:center;padding:4px 0;border-radius:4px}
+.r:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.lab{font-size:14px;line-height:1.3}
+.track{position:relative;height:24px}
+.bar{position:absolute;top:4px;height:16px;left:0;border-radius:0 4px 4px 0}
+.val{position:absolute;top:0;line-height:24px;font-size:14px;font-weight:600;white-space:nowrap}
+.div .track::before{content:"";position:absolute;left:var(--c);top:-4px;bottom:-4px;width:1px;background:var(--axis)}
+.bar.up{background:var(--a)}.bar.dn{background:var(--b);border-radius:4px 0 0 4px}
+.axis .track{height:20px}.axis .track::before{display:none}
+.axis .track span{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--ink2)}
+.seg{position:absolute;top:4px;height:16px;left:0;display:flex;gap:2px}
+.seg i{display:block;height:100%}.seg i:last-child{border-radius:0 4px 4px 0}
+.pair .track{height:44px}.pair .bar{height:16px}.pair .bar+.val{top:0}
+.pair .bar.s2{top:24px}.pair .val.s2{top:20px}
+.panels{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:700px){.panels{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.panels .r{grid-template-columns:minmax(0,34%) minmax(0,1fr)}
+.cols{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:2px;height:170px;align-items:end;border-bottom:1px solid var(--axis)}
+.cols i{display:block;border-radius:4px 4px 0 0}
+.xl{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));font-size:13px;color:var(--ink2);margin-top:4px}
+.xl span{justify-self:center;white-space:nowrap}
+.boro .r{grid-template-columns:minmax(0,26%) minmax(0,1fr) minmax(0,1fr)}
+.boro .hd{font-size:13px;color:var(--ink2)}
+svg{display:block;width:100%;overflow:visible}
+svg text{font:13px var(--font);fill:var(--ink2)}
+svg .gl{stroke:var(--grid);stroke-width:1}
+svg .ax{stroke:var(--axis);stroke-width:1}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:16px 0 8px}
+.ctl label{font-weight:600;font-size:15px}
+.ctl input{flex:1 1 200px;accent-color:var(--a);height:44px;font-size:16px}
+.ctl output{font-weight:800;font-size:20px;min-width:4.5ch}
+button{font:600 15px var(--font);min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.grid .g{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.grid .lab{flex:0 0 9.5em;font-size:15px}
+.chip{display:inline-block;min-width:3.2em;text-align:center;padding:6px 10px;border-radius:6px;border:1px solid var(--line)}
+.chip.on{background:var(--a);border-color:var(--a);color:#fff;font-weight:800}
+.pkbox{background:var(--pk);padding:20px 22px;border-radius:4px;margin:20px 0}
+.pkbox p:last-child{margin:0}
+.chg{margin:20px 0}.chg div{padding:12px 0;border-top:1px solid var(--line)}.chg h3{margin-bottom:4px}.chg p{margin:0;font-size:15px}
+.lessons{background:var(--em)}
+.ls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 40px;margin-top:24px}
+.ls b{display:block;font-size:clamp(30px,3vw,40px);font-weight:800;line-height:1}
+.ls h3{margin:10px 0 6px}
+.ls p{font-size:15px;margin:0}
+dl{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 24px;margin:0}
+@media(min-width:600px){dl{grid-template-columns:minmax(0,11em) minmax(0,1fr)}}
+dl.files{display:block}dl.files dd{margin-bottom:12px}dt{font-weight:600}dd{margin:0 0 8px;color:var(--ink2)}
+code{font-size:14px;overflow-wrap:anywhere}
+ul.notes{padding-left:20px;margin:0;max-width:80ch}ul.notes li{margin-bottom:8px}
+details{margin-top:12px;font-size:14px}
+summary{cursor:pointer;color:var(--ink2);min-height:32px;display:flex;align-items:center}
+table{border-collapse:collapse;margin-top:8px}
+th,td{text-align:left;padding:6px 14px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600}
+footer{background:var(--blk);color:#e9e9e9}
+footer p{margin:0 0 6px;font-size:15px}
+#tip{position:fixed;z-index:20;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35;padding:7px 10px;border-radius:6px;max-width:280px;opacity:0;transition:opacity .12s}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){#tip{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="em band">
+      <div>
+        <p class="by">CSYE 7105 &middot; Team 20 &middot; Final project</p>
+        <h1>Parallelism paid off only when there was enough work to split</h1>
+        <p class="lede">We timed one machine-learning pipeline on 1.3 million New York City property sales, from plain pandas to 56 CPU cores and four GPUs, and measured where the extra hardware helped and where it got in the way.</p>
+      </div>
+      <p class="by">Sandigaru Vikram Reddy and Kulkarni Advait &middot; Instructor: Prof. Handan Liu</p>
+    </div>
+    <figure class="band heroc">
+      <h3>Speedup in each experiment</h3>
+      <p class="cap">Times faster than that experiment's own baseline, on a log scale. Bars to the left of 1&times; mean the parallel version was slower.</p>
+      <div id="hero"></div>
+    </figure>
+  </div>
+  <div class="pk band"><div class="wrap figs" id="figs"></div></div>
+</header>
+
+<nav><div class="scroll">
+  <a href="#data">Data</a><a href="#preprocessing">Preprocessing</a><a href="#xgboost">XGBoost</a><a href="#gpu">CPU vs GPU</a><a href="#pytorch">PyTorch</a><a href="#tuning">Tuning</a><a href="#accuracy">Accuracy</a><a href="#lessons">Lessons</a><a href="#setup">Setup</a>
+</div></nav>
+
+<section id="data" class="band"><div class="wrap two">
+  <div>
+    <h2>Two million raw records became 1.23 million unique sales</h2>
+    <p id="dataText"></p>
+    <p>Models trained on sales up to 2021, were checked on 2022 and were tested on 2023, so no future sale leaked into training.</p>
+    <figure>
+      <h3>Sales and median price by borough</h3>
+      <div class="boro" id="boro"></div>
+    </figure>
+  </div>
+  <div>
+    <figure>
+      <h3>Sales per year</h3>
+      <div class="legend"><span><i class="a"></i>Training years</span><span><i class="b"></i>Validation (2022) and test (2023)</span></div>
+      <div id="sales"></div>
+    </figure>
+    <figure>
+      <h3>Median sale price per year</h3>
+      <svg id="price" role="img" aria-label="Median sale price per year, 2003 to 2023"></svg>
+    </figure>
+  </div>
+</div></section>
+
+<section id="preprocessing" class="band"><div class="wrap two">
+  <div>
+    <h2>Preprocessing: plain pandas beat the parallel versions</h2>
+    <p id="preText"></p>
+    <p>Preprocessing here was bound by reading and writing files. Extra workers can't make a disk faster, and Dask also paid for building and scheduling its task graph.</p>
+  </div>
+  <figure>
+    <h3>Preprocessing time by method</h3>
+    <div class="legend"><span><i class="a"></i>Reading and writing the CSV</span><span><i class="b"></i>Cleaning (filters, missing values, dates)</span><span><i class="m"></i>Other steps</span></div>
+    <div id="pre"></div>
+  </figure>
+</div></section>
+
+<section id="xgboost" class="band"><div class="wrap two">
+  <div>
+    <h2>XGBoost on CPU: gains stopped at 16 threads</h2>
+    <p id="xgbText"></p>
+    <p>Amdahl's law says the part of a job that can't run in parallel sets a ceiling on speedup. Drag the slider to see which parallel share fits the measured points.</p>
+    <div class="stat" id="xgbStat"></div>
+    <p class="note" id="amdNote"></p>
+  </div>
+  <figure>
+    <h3>Speedup versus CPU threads</h3>
+    <div class="legend"><span><i class="ln a"></i>Measured</span><span><i class="dash"></i>Amdahl's law model</span><span><i class="ln m"></i>Ideal (linear)</span></div>
+    <svg id="amd" role="img" aria-label="XGBoost speedup versus CPU threads with an Amdahl's law curve"></svg>
+    <div class="ctl">
+      <label for="p">Parallel share, p</label>
+      <input type="range" id="p" min="50" max="99" step="0.5">
+      <output id="pout" for="p"></output>
+      <button id="fit" type="button">Best fit</button>
+    </div>
+    <p id="pread"></p>
+    <div id="amdTable"></div>
+  </figure>
+</div></section>
+
+<section id="gpu" class="band"><div class="wrap two">
+  <div>
+    <h2>One GPU lost to 16 CPU threads</h2>
+    <p id="gpuText"></p>
+    <p class="note" id="gpuNote"></p>
+  </div>
+  <figure>
+    <h3>XGBoost training time, 100 trees</h3>
+    <div class="legend"><span><i class="a"></i>CPU</span><span><i class="b"></i>GPU</span></div>
+    <div id="xgbTime"></div>
+  </figure>
+</div></section>
+
+<section id="pytorch" class="band"><div class="wrap two">
+  <div>
+    <h2>PyTorch: DDP outscaled FSDP2, and GPUs beat CPUs</h2>
+    <p id="torchText"></p>
+    <p>DDP copies the whole model to every worker and averages gradients. FSDP2 splits the model's parameters across workers to save memory, which helps when a model is too big for one device. Our network has only 14,465 parameters, so the splitting mostly added overhead.</p>
+    <p class="note">GPU times include starting the worker processes. Epoch time is total time divided by epochs: 20 on CPU, 10 on GPU.</p>
+    <p id="mlpText"></p>
+  </div>
+  <figure>
+    <h3>Seconds per training epoch</h3>
+    <div class="legend"><span><i class="a"></i>DDP</span><span><i class="b"></i>FSDP2</span><span><i class="m"></i>One GPU, no distribution</span></div>
+    <div class="panels">
+      <div><p class="cap">CPU, Gloo backend (each panel has its own scale)</p><div id="tcpu"></div></div>
+      <div><p class="cap">GPU, NCCL backend, Tesla P100</p><div id="tgpu"></div></div>
+    </div>
+    <div id="torchTable"></div>
+  </figure>
+</div></section>
+
+<section id="tuning" class="band"><div class="wrap two">
+  <div>
+    <h2>Tuning: 405 model fits in 34 minutes on one GPU</h2>
+    <p>A grid search tried every combination of four XGBoost settings, three values each, with 5-fold cross-validation. That's 81 combinations and 405 fits. More GPUs wouldn't have helped, because scikit-learn's GridSearchCV ran the fits one after another.</p>
+    <div class="stat" id="hpoStat"></div>
+  </div>
+  <figure>
+    <h3>The search grid, with the winning value of each setting</h3>
+    <div class="grid" id="grid"></div>
+    <p class="note" style="margin-top:12px">These settings were chosen while the leaked features below were still in the data, so the improved models were tuned again on 2022 sales.</p>
+  </figure>
+</div></section>
+
+<section id="accuracy" class="band"><div class="wrap two">
+  <div>
+    <h2>Accuracy: from a leaked 0.99 to an honest model</h2>
+    <p id="leakText"></p>
+    <div class="chg" id="changes"></div>
+    <div class="pkbox"><p id="leakBox"></p></div>
+    <p class="note" id="scopeText"></p>
+    <p id="limitText"></p>
+  </div>
+  <div>
+    <figure>
+      <h3>R² on 2023 single-property sales, step by step</h3>
+      <div class="legend"><span><i class="m"></i>Reference</span><span><i class="a"></i>Improved models</span></div>
+      <div id="acc"></div>
+      <p class="note" id="blendNote" style="margin-top:12px"></p>
+    </figure>
+    <figure>
+      <h3>R² by property type, 2023 single-property sales</h3>
+      <div class="legend"><span><i class="m"></i>First leak-free model</span><span><i class="a"></i>Final model</span></div>
+      <div id="segs"></div>
+    </figure>
+    <figure>
+      <h3>2022 validation vs 2023 test, before the city-valuation adjustment</h3>
+      <div id="vt"></div>
+      <p class="note" id="explNote" style="margin-top:12px"></p>
+    </figure>
+    <figure>
+      <h3>Predicted versus actual price, final model</h3>
+      <p class="cap" id="scatCap"></p>
+      <svg id="scat" role="img" aria-label="Scatter of predicted versus actual 2023 sale prices on log scales"></svg>
+    </figure>
+    <figure>
+      <h3>Typical error by borough, final model</h3>
+      <div id="boroErr"></div>
+    </figure>
+  </div>
+</div></section>
+
+<section id="lessons" class="band lessons"><div class="wrap">
+  <h2>What we learned</h2>
+  <div class="ls" id="ls"></div>
+</div></section>
+
+<section id="setup" class="band"><div class="wrap two">
+  <div>
+    <h2>Setup and code</h2>
+    <dl>
+      <dt>CPU</dt><dd>56-core Intel Xeon node, 128 GB RAM</dd>
+      <dt>GPU</dt><dd>4 &times; NVIDIA Tesla P100, 12 GB each</dd>
+      <dt>Software</dt><dd>XGBoost 2.1.4, PyTorch 2.5.1 (NCCL on GPU, Gloo on CPU), Dask, joblib, pandas, scikit-learn</dd>
+      <dt>Data</dt><dd>NYC Department of Finance property sales, 2003&ndash;2023</dd>
+      <dt>Improved models</dt><dd>Laptop with an AMD Ryzen 5 4600H and an NVIDIA GeForce GTX 1650 (4 GB): XGBoost 3.5, LightGBM 4.7, CatBoost 1.2, PyTorch 2.14. Only accuracy is reported from this machine, not timing.</dd>
+    </dl>
+  </div>
+  <div>
+    <h3 style="margin-bottom:12px">Where each result comes from</h3>
+    <dl class="files">
+      <dt><code>phase1_cpu_baselines.ipynb</code></dt><dd>Preprocessing (serial, Dask, joblib), feature engineering, XGBoost CPU scaling</dd>
+      <dt><code>xgboost_gpu.py</code></dt><dd>XGBoost on GPU</dd>
+      <dt><code>Xgboost_hpo_gpu.py</code></dt><dd>GridSearchCV tuning on one GPU</dd>
+      <dt><code>phase4_*.py</code></dt><dd>PyTorch DDP and FSDP2 on 4 to 56 CPU processes</dd>
+      <dt><code>pytorch_gpu.py</code></dt><dd>PyTorch DDP and FSDP2 on 1, 2 and 4 GPUs</dd>
+      <dt><code>retrain_no_leakage.py</code></dt><dd>First leak-free retrain, showing the leak</dd>
+      <dt><code>improved/</code></dt><dd>Cleaning, leak-free features, the four improved models and the final 2023 scores</dd>
+      <dt><code>showcase/build.py</code></dt><dd>Builds this page from <code>results/timings</code> and <code>results/improved</code></dd>
+    </dl>
+  </div>
+</div></section>
+
+<section id="notes" class="band"><div class="wrap">
+  <h2>Notes on the numbers</h2>
+  <p>This page uses the saved result files. Where the written report or slides differ, the files win:</p>
+  <ul class="notes" id="notes"></ul>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p>Understanding NYC Real Estate Market using Parallelization Techniques &middot; CSYE 7105, Team 20</p>
+  <p>Sandigaru Vikram Reddy and Kulkarni Advait &middot; Instructor: Prof. Handan Liu</p>
+</div></footer>
+
+<div id="tip" role="status" aria-live="polite"></div>
+<script id="payload" type="application/json">{"rawRows":2018049,"eda":{"rows":1233681,"years":[[2003,72483,350000.0],[2004,83200,398000.0],[2005,82751,468000.0],[2006,76401,525000.0],[2007,70701,555000.0],[2008,55683,535000.0],[2009,43458,461100.0],[2010,40109,490000.0],[2011,44340,487500.0],[2012,48442,507598.5],[2013,55893,525000.0],[2014,55984,550000.0],[2015,58239,585000.0],[2016,57380,615000.0],[2017,59135,654734.0],[2018,55333,675000.0],[2019,54476,710000.0],[2020,42387,715356.0],[2021,69125,800000.0],[2022,64664,835000.0],[2023,43497,825000.0]],"boroughs":[["Manhattan",321608,899000.0],["Bronx",95738,417000.0],["Brooklyn",321621,600000.0],["Queens",381717,458000.0],["Staten Island",112997,435000.0]]},"pre":{"serial":{"data_loading":5.595679759979248,"filtering":3.13387393951416,"missing_values":0.29369521141052246,"date_conversion":0.12211728096008301,"save_data":9.508453130722046,"total":25.05115032196045},"dask":{"data_loading":8.507469892501831,"filtering":17.295016050338745,"missing_values":52.13301634788513,"date_conversion":0.006181955337524414,"save_data":29.573005199432373,"total":107.52425813674927},"joblib":{"data_loading":4.460137367248535,"filtering":2.614680051803589,"missing_values":0.30844688415527344,"date_conversion":0.10339021682739258,"save_data":9.50880765914917,"total":23.360589742660522}},"features":{"rows":1310946,"columns":39,"original_columns":21,"new_features":18,"total_features":39,"output_size_mb":478.85076332092285},"xgbCpu":[[1,12.849869966506958],[4,5.021020412445068],[8,3.5123484134674072],[16,2.835698366165161],[32,3.0060272216796875],[56,2.8117644786834717]],"xgbCpuR2":0.994118340906297,"xgbGpu":{"1gpu":{"time":9.86577320098877,"speedup":1.0,"mae":39081.925857168935,"r2":0.9947748960059153},"2gpu":{"time":10.087127208709717,"speedup":0.9780557929784192,"mae":39081.925857168935,"r2":0.9947748960059153},"4gpu":{"time":9.231433868408203,"speedup":1.0687151467066673,"mae":39081.925857168935,"r2":0.9947748960059153}},"torchCpu":{"ddp":{"4":2803.1819355487823,"16":807.8354578018188,"32":910.9253332614899,"56":1060.1084949970245},"fsdp2":{"4":2638.3943858146667,"16":1226.624852180481,"32":1450.5208592414856,"56":1707.0084228515625}},"torchGpu":{"single_gpu":111.66424894332886,"ddp_2gpu":78.32360053062439,"ddp_4gpu":52.960177183151245,"fsdp2_2gpu":106.7724061012268,"fsdp2_4gpu":68.72376370429993},"hpo":{"method":"GridSearchCV GPU","time_s":2047.682032585144,"best_params":{"learning_rate":0.1,"max_depth":9,"min_child_weight":5,"n_estimators":100},"best_cv_mae":17193.604951298148,"test_mae":25047.880011978235,"test_r2":0.9959522492301767},"clean":{"rows_in":1310946,"rows_out":1233681,"duplicates_removed":77265,"duplicates_by_year":{"2004":4,"2005":2,"2006":2,"2007":8,"2008":4,"2009":4,"2010":2,"2011":3,"2012":2,"2014":4,"2015":2,"2016":3,"2017":1,"2022":20748,"2023":56476},"bulk_share_by_year_pct":{"2003":5.5,"2004":3.49,"2005":1.88,"2006":1.78,"2007":1.63,"2008":1.42,"2009":1.23,"2010":0.99,"2011":1.0,"2012":1.22,"2013":1.23,"2014":1.11,"2015":1.13,"2016":1.12,"2017":1.07,"2018":1.15,"2019":8.27,"2020":8.6,"2021":8.68,"2022":9.16,"2023":9.96},"class_labels_before":54,"class_codes_after":48},"improved":{"progression":{"first_leak_free_model":{"all":{"n":43497,"r2":0.32185354164972346,"r2_log":0.5811326510113981,"median_ape_pct":23.4012331838565,"within10_pct":21.334804699174654,"within20_pct":43.40299330988344,"mae":627175.1388163264},"single":{"n":39163,"r2":0.5219260285664457,"r2_log":0.6785599875604074,"median_ape_pct":22.280386652542372,"within10_pct":22.347624032888184,"within20_pct":45.39744146260501,"mae":455785.0853954945}},"xgb":{"single":{"n":39163,"r2":0.637407664027533,"r2_log":0.7784572654541526,"median_ape_pct":15.47211475942783,"within10_pct":34.48663279115492,"within20_pct":60.03370528304778,"mae":358317.73097813944}},"lgb":{"single":{"n":39163,"r2":0.6631920912642504,"r2_log":0.785696839867059,"median_ape_pct":15.372426955446677,"within10_pct":34.79815131629344,"within20_pct":60.45757475167888,"mae":348450.4742996525}},"cb":{"single":{"n":39163,"r2":0.6497446439439706,"r2_log":0.781999047821709,"median_ape_pct":15.53190982749728,"within10_pct":34.34874754232311,"within20_pct":60.061793018920916,"mae":355858.73073828}},"mlp":{"single":{"n":39163,"r2":0.5881714581859872,"r2_log":0.7496813141987761,"median_ape_pct":16.96073784722222,"within10_pct":31.386768122973212,"within20_pct":56.55848632637949,"mae":387433.9115208392}},"blend":{"single":{"n":39163,"r2":0.6648966143485815,"r2_log":0.7887788851598527,"median_ape_pct":15.043473083653094,"within10_pct":35.37011975589204,"within20_pct":61.12657355156653,"mae":345782.8012719034}},"final":{"all":{"n":43497,"r2":0.40155818584621183,"r2_log":0.5774573104315859,"median_ape_pct":15.861615298809001,"within10_pct":34.188564728601975,"within20_pct":58.70289905050923,"mae":521890.77224472293},"single":{"n":39163,"r2":0.7006759112451089,"r2_log":0.8025133035903806,"median_ape_pct":14.519419198699987,"within10_pct":36.585552690039066,"within20_pct":62.7709828154125,"mae":327579.5405071663},"bulk":{"n":4334,"r2":-0.1353138483737386,"r2_log":-0.7365067463039712,"median_ape_pct":56.456456470936175,"within10_pct":12.528841716658976,"within20_pct":21.942778034148592,"mae":2277730.8203614578}}},"segments":{"One-family homes":{"final":{"n":8226,"r2":0.8594487799411089,"r2_log":0.7245101085665371,"median_ape_pct":10.970456854523142,"within10_pct":46.52321906151228,"within20_pct":75.49234135667396,"mae":150449.32871817483},"first_leak_free_model":{"n":8226,"r2":0.7979682956119395,"r2_log":0.6744581957755249,"median_ape_pct":15.027858154206838,"within10_pct":32.713347921225385,"within20_pct":65.59688791636276,"mae":184109.41079921895},"valuation_coverage_pct":99.61098954534403},"Two-family homes":{"final":{"n":6005,"r2":0.7995462091770443,"r2_log":0.6193441634395869,"median_ape_pct":13.712362679703501,"within10_pct":36.68609492089925,"within20_pct":68.05995004163198,"mae":211235.65863560257},"first_leak_free_model":{"n":6005,"r2":0.7088246002631562,"r2_log":0.5482807899834908,"median_ape_pct":18.42174005681818,"within10_pct":25.62864279766861,"within20_pct":54.7210657785179,"mae":262659.7506140716},"valuation_coverage_pct":99.58368026644463},"Three-family homes":{"final":{"n":1454,"r2":0.6409189202373049,"r2_log":0.511237134032541,"median_ape_pct":15.275897842579154,"within10_pct":33.63136176066025,"within20_pct":62.92984869325997,"mae":315171.3320831717},"first_leak_free_model":{"n":1454,"r2":0.6010551906597738,"r2_log":0.46622592109815886,"median_ape_pct":19.237909655172412,"within10_pct":26.066024759284733,"within20_pct":51.5818431911967,"mae":357448.644579608},"valuation_coverage_pct":99.93122420907841},"Condo apartments":{"final":{"n":8887,"r2":0.7672896092933625,"r2_log":0.8565372355413142,"median_ape_pct":13.569208218996792,"within10_pct":39.11331157871047,"within20_pct":64.20614380555868,"mae":400244.2899828627},"first_leak_free_model":{"n":8887,"r2":0.38605588135937075,"r2_log":0.6554822340849121,"median_ape_pct":29.013241837412266,"within10_pct":18.093844942050186,"within20_pct":36.007651625970524,"mae":709045.6362049201},"valuation_coverage_pct":76.60627883425228},"Co-op apartments":{"final":{"n":11518,"r2":0.5941247114961983,"r2_log":0.7878068933060272,"median_ape_pct":17.027724047514972,"within10_pct":32.25386351797187,"within20_pct":56.39868032644556,"mae":253305.60971027325},"first_leak_free_model":{"n":11518,"r2":0.3616952394701892,"r2_log":0.643904169752294,"median_ape_pct":28.212863620923912,"within10_pct":18.03264455634659,"within20_pct":36.707761764195176,"mae":353494.3885562272},"valuation_coverage_pct":98.37645424552873}},"boroughs":{"Manhattan":{"n":10775,"r2":0.6556071249064582,"r2_log":0.7451380003054497,"median_ape_pct":18.793319797618892,"within10_pct":30.589327146171698,"within20_pct":52.38979118329466,"mae":630294.2248170597},"Bronx":{"n":3037,"r2":0.65728661832048,"r2_log":0.8181826875558479,"median_ape_pct":14.279336310795154,"within10_pct":36.9114257490945,"within20_pct":63.417846559104376,"mae":193115.37021265994},"Brooklyn":{"n":9846,"r2":0.6906955666977468,"r2_log":0.7794448447785707,"median_ape_pct":15.006542279331805,"within10_pct":34.88726386349787,"within20_pct":61.73065204143815,"mae":317563.1045310911},"Queens":{"n":11927,"r2":0.7125929720505875,"r2_log":0.7877184302536926,"median_ape_pct":12.92461915494331,"within10_pct":40.45443112266287,"within20_pct":68.94441183868534,"mae":159851.30386548257},"Staten Island":{"n":3578,"r2":0.6851463762441108,"r2_log":0.6676106348212762,"median_ape_pct":10.872493864558914,"within10_pct":46.14309670206819,"within20_pct":75.7685858021241,"mae":116772.79617824352}},"leaky":{"mae":43811.02803124031,"median_ae":16167.5625,"rmse":151360.03016343352,"r2":0.9949547261182543,"median_ape_pct":2.005174418604651,"within_20pct":99.40884038690446},"blend_weights":{"xgb":0.25,"lgb":0.4,"cb":0.35,"mlp":0.0},"valuation_adjustment_groups":["condo","coop","other"],"test_rows":43497,"sample":{"actual":[690000.0,980000.0,1536000.0,456300.0,787000.0,722000.0,615000.0,1372500.0,570000.0,1375000.0,1190000.0,1100000.0,715000.0,498000.0,280000.0,625000.0,256000.0,2650000.0,710000.0,575169.0,3850000.0,675000.0,400000.0,673000.0,201000.0,6000000.0,360000.0,301000.0,5850000.0,1282995.0,174550.0,325000.0,800000.0,293408.0,425000.0,4740000.0,805000.0,998000.0,763200.0,135000.0,260000.0,505000.0,1265000.0,620000.0,2030000.0,922000.0,4210594.0,660000.0,685000.0,535625.0,905000.0,3700000.0,800000.0,764181.0,105000.0,145000.0,6379688.0,350000.0,785000.0,2200000.0,915000.0,625000.0,2536000.0,176683.0,940000.0,499990.0,229568.0,2050000.0,710000.0,1375000.0,1470000.0,195000.0,999000.0,347500.0,700000.0,815000.0,2825000.0,880000.0,830000.0,3300000.0,2750000.0,430000.0,460000.0,1350000.0,850000.0,353500.0,235000.0,725000.0,3395000.0,990000.0,1949000.0,1398888.0,1295000.0,1500000.0,1900000.0,990000.0,4250000.0,420810.0,550000.0,1200000.0,145000.0,1200000.0,317850.0,950000.0,900000.0,780000.0,500000.0,447249.0,710000.0,1389888.0,1350000.0,3450000.0,545000.0,2320000.0,146000.0,478325.0,700000.0,720000.0,800000.0,705000.0,575000.0,275000.0,335000.0,302319.0,545000.0,900000.0,4365263.0,4591844.0,199000.0,160000.0,265000.0,495000.0,999000.0,470000.0,990000.0,1150000.0,307500.0,459000.0,568000.0,1240000.0,580000.0,1600000.0,916425.0,455000.0,820000.0,745000.0,670000.0,750000.0,610000.0,1200000.0,1425000.0,2750000.0,3250000.0,475000.0,1100000.0,2300000.0,615000.0,2430000.0,1270000.0,162500.0,483000.0,280000.0,750000.0,355000.0,630000.0,1100000.0,7100000.0,668000.0,390000.0,445000.0,3100000.0,985000.0,229000.0,2300000.0,1330000.0,1170000.0,1790000.0,6000000.0,1300000.0,830000.0,305000.0,950000.0,965000.0,130000.0,6250000.0,782800.0,360000.0,560000.0,499561.0,785000.0,690000.0,1400000.0,150000.0,500000.0,520000.0,520000.0,1313543.0,535000.0,1125000.0,2995000.0,1412997.0,339690.0,1200000.0,210000.0,1320000.0,450000.0,6750000.0,810000.0,14750000.0,1300000.0,310000.0,885000.0,988000.0,500000.0,870000.0,450000.0,622762.0,700000.0,430000.0,705000.0,700000.0,1375000.0,851257.0,430000.0,600000.0,508000.0,700000.0,953000.0,122500.0,200000.0,7075000.0,160000.0,680000.0,950000.0,975000.0,355000.0,656772.0,1275000.0,950000.0,710000.0,3781000.0,850000.0,754300.0,209000.0,183000.0,460000.0,680000.0,840000.0,975000.0,830000.0,685000.0,1950000.0,995000.0,685000.0,400000.0,320000.0,1050000.0,520000.0,2000000.0,976000.0,950000.0,899000.0,2700000.0,935000.0,230000.0,197000.0,380000.0,1360000.0,805000.0,494000.0,595000.0,550000.0,165000.0,340000.0,1785000.0,1025000.0,565000.0,2125000.0,2350000.0,950000.0,1920000.0,2350000.0,1325000.0,1430000.0,745000.0,248000.0,790000.0,1600000.0,1470000.0,760000.0,541000.0,1950000.0,610000.0,293800.0,700000.0,725000.0,1416500.0,470000.0,230000.0,1610000.0,1100000.0,1250000.0,1900000.0,955000.0,645000.0,1045000.0,590000.0,1467500.0,507000.0,1343000.0,700000.0,1125000.0,591500.0,1400000.0,110000.0,575000.0,255000.0,640000.0,1375000.0,743323.0,274500.0,1816425.0,229000.0,430000.0,6900000.0,2200000.0,679000.0,1094887.0,3929888.0,712000.0,200000.0,3800000.0,2295000.0,545000.0,150000.0,380000.0,1070000.0,245000.0,685000.0,609423.0,495000.0,175000.0,505000.0,525000.0,225000.0,365000.0,2803938.0,855000.0,182520.0,795000.0,223080.0,410000.0,1600000.0,100000.0,1095000.0,1250000.0,300000.0,710000.0,250000.0,1935000.0,450000.0,550000.0,750000.0,640000.0,1999000.0,495000.0,1295000.0,2759750.0,1025000.0,982000.0,775050.0,1300000.0,450000.0,260000.0,525000.0,1155000.0,762000.0,715000.0,799000.0,1475000.0,2600000.0,2475000.0,630000.0,604200.0,1925000.0,1715000.0,1245000.0,262000.0,1296900.0,600000.0,510000.0,450000.0,900000.0,1800000.0,329000.0,2968385.0,600000.0,220000.0,485000.0,797500.0,2637500.0,245000.0,645000.0,490000.0,500000.0,1300000.0,500000.0,3730000.0,1800000.0,4375000.0,117500.0,355000.0,997885.0,250000.0,1100000.0,1140000.0,425000.0,670000.0,135000.0,572500.0,699000.0,788000.0,1600000.0,692500.0,240000.0,585000.0,995000.0,561500.0,178000.0,680000.0,999000.0,2415000.0,598000.0,1380000.0,995000.0,1380000.0,2335000.0,1100000.0,915000.0,2198000.0,120000.0,1650000.0,507000.0,289750.0,775000.0,920000.0,1850000.0,475000.0,3600000.0,370000.0,651000.0,490000.0,575000.0,400000.0,725000.0,1850000.0,385000.0,280000.0,378000.0,1034500.0,689000.0,980000.0,250000.0,990000.0,350000.0,433333.0,906243.0,700000.0,1501919.0,2520000.0,1310000.0,3925000.0,810000.0,930000.0,650000.0,3047645.0,3900000.0,305000.0,574000.0,300000.0,865000.0,750000.0,590000.0,999900.0,740000.0,4066760.0,1125000.0,2550000.0,532177.0,947500.0,2385000.0,880000.0,1950000.0,199000.0,1299000.0,390000.0,850000.0,2380000.0,910000.0,598000.0,600000.0,537500.0,705000.0,1473000.0,1250000.0,1650000.0,3200000.0,600000.0,2100000.0,650000.0,1038615.0,220000.0,245000.0,4100000.0,532240.0,1880000.0,850000.0,737500.0,1273481.0,930000.0,995000.0,620000.0,250000.0,700000.0,480000.0,1355000.0,690000.0,522717.0,1950000.0,687000.0,225000.0,580000.0,1210692.0,1400000.0,530000.0,1750000.0,240000.0,450000.0,7120000.0,700000.0,1262292.0,660000.0,833333.0,425000.0,600000.0,650000.0,349000.0,4550000.0,3850000.0,995000.0,440000.0,745000.0,1275000.0,792296.0,146000.0,850000.0,2255000.0,338500.0,831300.0,2010000.0,101400.0,972500.0,390000.0,650000.0,349500.0,580000.0,1700000.0,650000.0,776000.0,1125000.0,2850000.0,325000.0,999999.0,450000.0,960000.0,1555000.0,250000.0,500000.0,510000.0,780000.0,2775000.0,778000.0,990000.0,692000.0,1700000.0,1200000.0,785000.0,375000.0,489850.0,390000.0,790000.0,400000.0,555000.0,1080000.0,3600000.0,940000.0,480000.0,625000.0,1250000.0,325000.0,630000.0,712000.0,1200000.0,1975000.0,1600000.0,610000.0,1550000.0,5583750.0,1384820.0,755000.0,230000.0,935000.0,235000.0,650000.0,275000.0,902000.0,436020.0,260000.0,1542000.0,275000.0,3418219.0,697000.0,1875000.0,870000.0,440000.0,1350000.0,767500.0,570000.0,890000.0,400000.0,270000.0,17700000.0,1200000.0,700000.0,675000.0,253901.0,700000.0,840000.0,845000.0,621133.0,1916347.0,1150000.0,400000.0,983550.0,665000.0,1900000.0,774000.0,912334.0,300000.0,960000.0,400000.0,971000.0,738000.0,580000.0,1995000.0,920000.0,1130000.0,995000.0,885000.0,1630000.0,1100000.0,900000.0,995000.0,1115000.0,999999.0,650000.0,900000.0,250000.0,1320000.0,500000.0,2409000.0,855127.0,855000.0,875000.0,865513.0,235000.0,425000.0,750000.0,960000.0,603822.0,250000.0,780000.0,780000.0,650000.0,310000.0,4600000.0,244000.0,370000.0,510000.0,535000.0,980000.0,130000.0,1450000.0,588000.0,1125000.0,2550000.0,1350000.0,700000.0,850000.0,325000.0,970000.0,770000.0,1150000.0,560000.0,5400000.0,1750000.0,1300000.0,2300000.0,3500000.0,930000.0,860000.0,2400000.0,255000.0,375000.0,197000.0,859000.0,1365000.0,2300000.0,9275000.0,784266.0,715000.0,631000.0,795000.0,1660000.0,950000.0,915000.0,505000.0,420000.0,1080000.0,3950000.0,508000.0,360000.0,1075000.0,425000.0,233250.0,7249492.0,700000.0,970000.0,3073000.0,250000.0,675000.0,550000.0,552000.0,998000.0,1050000.0,772012.0,200000.0,785000.0,670000.0,840000.0,650000.0,835000.0,752500.0,1700000.0,653000.0,660000.0,699000.0,1325000.0,498000.0,360000.0,1500000.0,457181.0,3450000.0,950000.0,705000.0,661863.0,326000.0,1250000.0,520000.0,715000.0,1960000.0,365000.0,405000.0,500000.0,3600000.0,580000.0,245000.0,443763.0,254000.0,605000.0,489000.0,1999950.0,2005000.0,125000.0,3400000.0,250000.0,1765000.0,550000.0,750000.0,850000.0,300000.0,700000.0,805000.0,560000.0,228000.0,989000.0,2499000.0,310000.0,960000.0,700000.0,681559.0,780000.0,925000.0,2725000.0,900000.0,835000.0,335000.0,710000.0,501500.0,1930000.0,950000.0,517536.0,275000.0,6300000.0,1600000.0,999000.0,670000.0,750000.0,760000.0,980000.0,258000.0,1315000.0,255000.0,2610000.0,370000.0,495000.0,500000.0,6500000.0,296000.0,265000.0,212000.0,1300000.0,950000.0,670000.0,625000.0,705000.0,2010000.0,19100000.0,920000.0,700000.0,1204555.0,860000.0,714049.0,950000.0,385000.0,2220000.0,300000.0,903000.0,1048798.0,405000.0,1175000.0,225000.0,380000.0,537500.0,440000.0,549000.0,4225000.0,473800.0,254000.0,285000.0,868000.0,390000.0,4660000.0,2500000.0,337500.0,4500000.0,276925.0,850000.0,2790000.0,899000.0,609000.0,264000.0,150000.0,1100000.0,775000.0,499990.0,270000.0,848000.0,1900000.0,530000.0,800000.0,3470550.0,354000.0,1300000.0,250000.0,800439.0,173000.0,715000.0,357500.0,3032643.0,460000.0,1045000.0,910000.0,950000.0,288000.0,395000.0,650000.0,1100000.0,625000.0,4300000.0,600848.0,348000.0,100000.0,289385.0,350000.0,2650000.0,540000.0,467000.0,350000.0,4975000.0,1170000.0,980000.0,396000.0,2500000.0,625000.0,628835.0,650000.0,8650000.0,1650000.0,155000.0,2000000.0,285000.0,2999999.0,347500.0,1110000.0,515000.0,1150000.0,815000.0,875000.0,1625000.0,625000.0,210000.0,265000.0,125000.0,163000.0,1300000.0,640000.0,742576.0,1100000.0,630000.0,660000.0,1661062.0,1080000.0,375000.0,1080000.0,745000.0,570000.0,400000.0,293000.0,550000.0,710000.0,6715000.0,700000.0,675000.0,554946.0,1200000.0,600000.0,350000.0,210000.0,3025000.0,499000.0,8068175.0,315000.0,425000.0,255000.0,125000.0,5600000.0,400000.0,1295000.0,1025000.0,710000.0,865000.0,556030.0,399000.0,555000.0,405000.0,635000.0,860000.0,3258750.0,815000.0,1086000.0,325000.0,852500.0,2000000.0,120000.0,855000.0,179000.0,520000.0,1150000.0,973500.0,332000.0,2330000.0,530000.0,475000.0,1250000.0,780000.0,770000.0,625000.0,760000.0,1200000.0,825000.0,3600000.0,339000.0,1900000.0,4255000.0,1715000.0,2410000.0,1238000.0,680000.0,3800000.0,169000.0,2650000.0,10500000.0,418000.0,605000.0,504463.0,130000.0,1780000.0,350000.0,1170988.0,675000.0,999000.0,2108000.0,415000.0,457000.0,930000.0,100000.0,565000.0,1030000.0,4300000.0,342000.0,649644.0,660000.0,410000.0,1220000.0,830000.0,1527375.0,1325000.0,11500000.0,220000.0,759000.0,1220000.0,225000.0,1578288.0,215000.0,1125000.0,650000.0,975000.0,1275000.0,425000.0,3600000.0,1650000.0,840000.0,1975000.0,960000.0,389000.0,717000.0,1425550.0,527500.0,595000.0,126750.0,925000.0,535000.0,575000.0,268000.0,815000.0,1585000.0,405000.0,745000.0,255000.0,1102000.0,195000.0,660000.0,750000.0,745000.0,4750000.0,903748.0,282500.0,2632500.0,985000.0,850500.0,867000.0,810000.0,370000.0,612000.0,285000.0,330000.0,640000.0,9500000.0,1600000.0,1530000.0,768000.0,1300000.0,1998000.0,400000.0,829000.0,200000.0,360000.0,1100000.0,638000.0,379000.0,785000.0,1200000.0,610000.0,1200000.0,1450000.0,949000.0,1100000.0,9000000.0,930000.0,665000.0,290000.0,750000.0,650000.0,2200000.0,215000.0,1025000.0,618624.0,750000.0,953623.0,593600.0,990000.0,237500.0,925000.0,550000.0,2000000.0,350000.0,525000.0,710000.0,4200000.0,2975000.0,609000.0,1688000.0,227000.0,1460000.0,450000.0,600000.0,570000.0,1338000.0,880000.0,375000.0,260000.0,950000.0,590000.0,2800000.0,2150000.0,2210000.0,1665000.0,4250000.0,690000.0,765000.0,515000.0,740000.0,660000.0,2900000.0,745000.0,660000.0,410000.0,630000.0,622921.0,680000.0,325000.0,300000.0,750000.0,700000.0,4400000.0,585000.0,820000.0,460000.0,1285000.0,450000.0,435000.0,650000.0,610000.0,970000.0,335000.0,135000.0,271000.0,576000.0,565000.0,1600000.0,768000.0,1400000.0,205000.0,1275000.0,1457500.0,855000.0,1550000.0,1212000.0,1049725.0,470000.0,1325000.0,198000.0,595000.0,800000.0,3000000.0,310000.0,450000.0,690000.0,650000.0,530000.0,540000.0,500000.0,680000.0,876750.0,4000000.0,660000.0,400000.0,228000.0,670000.0,750000.0,710000.0,742000.0,240000.0,1782500.0,1800000.0,1960000.0,1850000.0,354877.0,2225000.0,3650000.0,355000.0,2163000.0,726828.0,675000.0,699000.0,360000.0,1425000.0,1250000.0,330000.0,560000.0,809000.0,257000.0,886000.0,695000.0,675000.0,275000.0,316500.0,345000.0,650000.0,2095000.0,1125000.0,630000.0,710000.0,484804.0,690000.0,870000.0,400000.0,790000.0,649644.0,585000.0,5550000.0,650000.0,245000.0,725000.0,1008068.0,750000.0,730000.0,1160000.0,575311.0,332500.0,1450000.0,1029000.0,1640000.0,840000.0,139999.0,535000.0,450000.0,221000.0,650000.0,1900000.0,4400000.0,1240000.0,635000.0,225000.0,485000.0,1265147.0,590000.0,1265000.0,650000.0,565129.0,420000.0,2634444.0,499000.0,185000.0,690000.0,715000.0,545000.0,880000.0,205000.0,745000.0,710000.0,450000.0,1675000.0,655000.0,2800000.0,983000.0,430000.0,1100000.0,410000.0,645000.0,780800.0,1610000.0,890000.0,475000.0,825000.0,1625000.0,1300000.0,481650.0,485000.0,320000.0,1825000.0,850000.0,750000.0,480000.0,2550000.0,745000.0,550000.0,1170368.0,895000.0,1130000.0,1975000.0,2215000.0,1475000.0,1755000.0,996000.0,695000.0,920000.0,783048.0,340000.0,3200000.0,615000.0,875000.0,945000.0,860000.0,628000.0,677000.0,1680000.0,998000.0,1150000.0,1075000.0,1700000.0,260000.0,5550000.0,440000.0,1075000.0,1250000.0,10125000.0,1215000.0,1000000.0,425000.0,320000.0,880000.0,769797.0,475000.0,802500.0,1050000.0,425000.0,300000.0,877000.0,545000.0,1500000.0,780000.0,315000.0,1250000.0,410000.0,250000.0,569900.0,499000.0,2000000.0,800000.0,665000.0,995000.0,702500.0,385000.0,185000.0,1035000.0,595000.0,330000.0,870000.0,642500.0,960000.0,640000.0,1293178.0,730000.0,885000.0,489000.0,850000.0,1255000.0,699999.0,550000.0,715653.0,999000.0,896000.0,475000.0,707000.0,172500.0,775000.0,5500000.0,935000.0,1055000.0,500000.0,1800000.0,4500000.0,912500.0,501225.0,1250000.0,888000.0,650000.0,585000.0,1550000.0,775000.0,1825000.0,990000.0,725000.0,799000.0,430000.0,615000.0,370000.0,560000.0,905000.0,250000.0,1101161.0,840000.0,601500.0,1950356.0,2700000.0,3385000.0,220000.0,970000.0,735000.0,303000.0,2545000.0,1900000.0,995000.0,1221900.0,383000.0,785000.0,1768719.0,1050000.0,540000.0,2345000.0,515000.0,3395000.0,765000.0,865000.0,535000.0,510000.0,840000.0,3216850.0,250000.0,1600000.0,1550000.0,425000.0,1409000.0,1230000.0,950000.0,650000.0,690000.0,690000.0,1100000.0,977000.0,1180500.0,560000.0,7571225.0,1259000.0,250000.0,1575000.0,990000.0,172000.0,589000.0,1120075.0,1300000.0,112448.0,429000.0,645000.0,3800000.0,1438000.0,129137.0,1725000.0,17000000.0,775000.0,1150000.0,835000.0,480000.0,1011122.0,3101000.0,950000.0,999000.0,3500000.0,1868773.0,1030000.0,1100000.0,385000.0,1100000.0,300000.0,368000.0,970000.0,2475000.0,200000.0],"predicted":[700646.0,963996.0,1838524.0,554048.0,839492.0,704371.0,599260.0,2015572.0,634557.0,1603233.0,1256496.0,919938.0,633604.0,1538790.0,300373.0,686691.0,470081.0,2693733.0,912506.0,331647.0,2788438.0,595289.0,535746.0,747886.0,222290.0,4741185.0,412592.0,275393.0,5588372.0,2270445.0,223245.0,552921.0,976633.0,355657.0,432619.0,789880.0,855854.0,1006745.0,739933.0,200600.0,248644.0,402499.0,1083707.0,567722.0,1616726.0,873833.0,1790508.0,450704.0,698836.0,735854.0,809403.0,2071186.0,609495.0,664165.0,248864.0,156601.0,13022296.0,300240.0,737115.0,2760536.0,882924.0,682186.0,2160227.0,193587.0,1061748.0,514150.0,3481414.0,1960908.0,831536.0,1071146.0,1106650.0,182762.0,1157107.0,317153.0,948315.0,808791.0,4113289.0,1141758.0,1120469.0,1353642.0,2488570.0,494280.0,627400.0,1598828.0,859074.0,321420.0,2378456.0,760123.0,2281674.0,953155.0,1584105.0,1326874.0,1199076.0,2389783.0,1662835.0,944077.0,2746359.0,696904.0,501735.0,1189497.0,301790.0,1000859.0,611770.0,979976.0,934788.0,748614.0,637803.0,781800.0,767674.0,1031554.0,1332358.0,2255391.0,524288.0,5935000.0,320329.0,409289.0,478717.0,719932.0,816998.0,721389.0,451866.0,674231.0,254572.0,266282.0,523057.0,992355.0,3258757.0,4540317.0,204221.0,990584.0,222761.0,559442.0,844888.0,509422.0,1057691.0,814050.0,442756.0,491183.0,601739.0,627791.0,656310.0,2301877.0,833364.0,560558.0,934248.0,916836.0,647663.0,956735.0,598650.0,1138590.0,712665.0,1682480.0,3210326.0,448030.0,942480.0,2985130.0,659787.0,2705741.0,1161101.0,790424.0,676911.0,268120.0,1103683.0,436147.0,492700.0,1012020.0,3496304.0,575893.0,323141.0,299781.0,1323721.0,1177691.0,259847.0,2914503.0,1153827.0,1042587.0,1863069.0,5998233.0,1465426.0,778127.0,285014.0,792708.0,640940.0,280144.0,4473461.0,704236.0,539917.0,592541.0,732598.0,1473633.0,585402.0,1334895.0,1129507.0,611826.0,600663.0,331812.0,1375361.0,530208.0,812027.0,1077862.0,1111863.0,528975.0,2283418.0,240425.0,1279340.0,580841.0,5777650.0,536820.0,8211117.0,1247837.0,782540.0,817377.0,1057455.0,573797.0,891815.0,540703.0,740084.0,788692.0,450640.0,759360.0,803513.0,1010002.0,642620.0,821638.0,513545.0,532031.0,886193.0,919330.0,170029.0,359073.0,7394591.0,202360.0,722896.0,1371005.0,910202.0,576592.0,707531.0,1147232.0,897237.0,730801.0,7438046.0,1007951.0,681269.0,191078.0,240576.0,708022.0,668617.0,834246.0,732419.0,991777.0,647678.0,1527266.0,1408572.0,526441.0,406554.0,258958.0,1271524.0,514091.0,1357422.0,1019906.0,727624.0,960810.0,2007485.0,1115939.0,179155.0,209437.0,413693.0,1419889.0,947402.0,440476.0,571282.0,557176.0,180407.0,297373.0,1357205.0,828218.0,716384.0,1279700.0,2109717.0,1033673.0,2272990.0,2029124.0,1332984.0,1314294.0,495510.0,310023.0,1076163.0,2708157.0,1230046.0,595719.0,387501.0,3229749.0,553983.0,319547.0,328374.0,721518.0,1127825.0,436193.0,319998.0,1504411.0,998924.0,1161352.0,1461938.0,738289.0,687493.0,952540.0,453113.0,1901758.0,615209.0,1091626.0,701500.0,969825.0,661390.0,853114.0,131168.0,660097.0,236120.0,585087.0,866272.0,647235.0,476455.0,1147131.0,333925.0,470793.0,9000620.0,3387703.0,580123.0,981709.0,1726666.0,619049.0,190340.0,1657487.0,1707800.0,587527.0,204861.0,369446.0,1068921.0,245242.0,1298147.0,387504.0,587092.0,182680.0,523902.0,588315.0,218743.0,317718.0,3679980.0,885312.0,942397.0,926160.0,218114.0,681303.0,1607247.0,129203.0,1186077.0,1383003.0,243582.0,671234.0,250892.0,1838295.0,407916.0,494183.0,687012.0,540850.0,2103122.0,1192398.0,2948260.0,2116733.0,1203464.0,901631.0,1249962.0,1024304.0,435472.0,231122.0,709139.0,1289340.0,683200.0,749256.0,511957.0,1053220.0,1798169.0,2695946.0,720208.0,699159.0,2040808.0,1587959.0,1307163.0,408069.0,1427308.0,660788.0,534193.0,873342.0,675755.0,1667722.0,625810.0,1367019.0,549225.0,197976.0,596444.0,851361.0,1894138.0,252534.0,640067.0,692200.0,647086.0,1322546.0,595267.0,4807299.0,1594145.0,2142631.0,235357.0,373727.0,829987.0,300849.0,1139494.0,1159150.0,476697.0,604387.0,255456.0,501589.0,614361.0,899904.0,1451543.0,1157837.0,253795.0,605967.0,779685.0,616172.0,187388.0,786476.0,874837.0,2518351.0,594378.0,1199031.0,1059060.0,983594.0,2476012.0,983871.0,999496.0,1735707.0,254150.0,2019943.0,718707.0,543194.0,837016.0,1055451.0,1476632.0,425051.0,2608045.0,346965.0,637801.0,480374.0,410024.0,526940.0,1078473.0,950891.0,402981.0,249575.0,558207.0,1384299.0,633168.0,850131.0,284759.0,1025759.0,450175.0,573243.0,1142494.0,850997.0,2200467.0,2916909.0,1313904.0,3913825.0,955566.0,1086713.0,1219565.0,5226980.0,4154439.0,421365.0,555497.0,296772.0,768886.0,812273.0,527553.0,714086.0,816695.0,4273519.0,1636582.0,2748633.0,2204671.0,875989.0,1962166.0,757788.0,3483091.0,206600.0,930226.0,422964.0,897161.0,2179721.0,869667.0,533535.0,585199.0,859901.0,1150687.0,1188347.0,935424.0,1999330.0,1748374.0,623547.0,2381429.0,459004.0,2957045.0,315268.0,302775.0,2919491.0,614273.0,1997047.0,724436.0,684975.0,790622.0,627413.0,975485.0,525802.0,572943.0,810362.0,489422.0,1153508.0,783077.0,349353.0,2328969.0,746265.0,233948.0,522100.0,1352644.0,1033297.0,506775.0,1893182.0,306275.0,669554.0,8600418.0,638612.0,1111448.0,597755.0,1130561.0,589057.0,670578.0,559524.0,486689.0,2961911.0,3732228.0,938603.0,581929.0,668095.0,1296372.0,934774.0,233900.0,711224.0,2295599.0,326217.0,640228.0,1598177.0,124005.0,975898.0,649460.0,596731.0,697870.0,845925.0,1822314.0,616921.0,855459.0,866837.0,1711651.0,367800.0,995170.0,511550.0,724658.0,1673454.0,548129.0,481628.0,531828.0,828630.0,2411070.0,630048.0,1034465.0,729549.0,1924041.0,1050422.0,658136.0,533959.0,627764.0,394348.0,686131.0,339017.0,524500.0,1039933.0,2627318.0,907820.0,475864.0,482405.0,1076995.0,301076.0,656247.0,596763.0,999927.0,2790371.0,599824.0,536269.0,1457622.0,7637598.0,3384949.0,764954.0,190296.0,915839.0,347562.0,567222.0,317249.0,736293.0,526495.0,460152.0,1224649.0,284365.0,1934894.0,856229.0,876634.0,1014088.0,426408.0,1461776.0,1233509.0,576289.0,1028686.0,471268.0,291801.0,4299043.0,858141.0,741070.0,766269.0,1040490.0,713951.0,926953.0,628186.0,865024.0,3236516.0,692625.0,396189.0,1166010.0,535700.0,1824415.0,795557.0,649594.0,265299.0,719218.0,381115.0,927067.0,970606.0,613029.0,2187395.0,890814.0,1028425.0,878330.0,1459384.0,1371539.0,1014905.0,755660.0,998309.0,1098334.0,904732.0,548981.0,817245.0,369129.0,1270991.0,696820.0,2432227.0,1288257.0,640921.0,845760.0,741593.0,1474968.0,596655.0,728406.0,998795.0,569929.0,208606.0,785474.0,822976.0,764019.0,302108.0,4162207.0,183535.0,313436.0,533680.0,368268.0,721559.0,213284.0,1165275.0,513591.0,922159.0,3397966.0,1038850.0,609229.0,738673.0,285662.0,1479934.0,834060.0,1208430.0,681848.0,4050337.0,1554388.0,695107.0,1838373.0,3742446.0,881992.0,1277182.0,3121019.0,325778.0,784515.0,274125.0,554138.0,1059068.0,2025488.0,10523915.0,712758.0,643523.0,658821.0,1283245.0,1542483.0,701832.0,898956.0,505081.0,415608.0,966862.0,1994301.0,669576.0,444038.0,1070503.0,800385.0,319778.0,1341039.0,634011.0,1132167.0,2823406.0,240999.0,722721.0,513773.0,487391.0,706492.0,1188190.0,720749.0,231923.0,632733.0,511210.0,732022.0,1231161.0,761942.0,766654.0,1495259.0,582581.0,402440.0,696010.0,1480209.0,478413.0,388519.0,850960.0,720928.0,2630850.0,957731.0,847228.0,832873.0,279507.0,1492355.0,674430.0,719713.0,1775917.0,384206.0,337522.0,478905.0,3754887.0,589868.0,284272.0,564445.0,213303.0,623885.0,628295.0,1626737.0,1162915.0,203550.0,2433104.0,278003.0,1358243.0,583810.0,636194.0,1176836.0,473212.0,786174.0,882653.0,579243.0,241067.0,850876.0,1796886.0,330828.0,1205943.0,571145.0,806787.0,1006321.0,1611539.0,4147321.0,851790.0,677462.0,286904.0,666975.0,316007.0,1630222.0,817116.0,644737.0,278097.0,6394062.0,1492375.0,1136757.0,447138.0,969674.0,878354.0,869613.0,336737.0,999937.0,656370.0,3423112.0,388570.0,646915.0,592255.0,6100186.0,311889.0,171398.0,228577.0,951077.0,1776380.0,613150.0,659649.0,606947.0,1648172.0,9220797.0,799697.0,971168.0,1440463.0,728716.0,723498.0,870699.0,557396.0,1533810.0,417850.0,828631.0,1395226.0,774155.0,1000294.0,249712.0,394201.0,1209722.0,521580.0,392921.0,3598189.0,433910.0,292876.0,464158.0,884989.0,368401.0,3773087.0,2018475.0,371620.0,4441935.0,249827.0,792694.0,3441872.0,879262.0,664174.0,251646.0,284083.0,1370812.0,366866.0,603213.0,814557.0,735505.0,1560236.0,587306.0,859470.0,3048483.0,346050.0,1151430.0,761225.0,686039.0,225382.0,753491.0,775571.0,1477940.0,862674.0,1261535.0,892215.0,1004305.0,273969.0,510130.0,684172.0,912447.0,753655.0,3140131.0,725914.0,979774.0,1184895.0,1944617.0,285772.0,2106337.0,498210.0,419369.0,316609.0,3973323.0,1158534.0,1050922.0,510330.0,2637402.0,598973.0,745416.0,776626.0,5391549.0,1696227.0,223511.0,1894798.0,309819.0,2787424.0,319892.0,1324250.0,567159.0,875684.0,933091.0,887032.0,2069136.0,725127.0,246624.0,253480.0,378571.0,161178.0,1240266.0,614389.0,839646.0,848794.0,639289.0,879596.0,1438547.0,1437078.0,354084.0,954424.0,773103.0,563273.0,444449.0,351453.0,506004.0,767931.0,7795221.0,678929.0,582005.0,655864.0,1060946.0,546594.0,237217.0,198613.0,3863539.0,902885.0,7459165.0,415294.0,374170.0,235818.0,182378.0,5052440.0,604419.0,1784093.0,714084.0,723936.0,713727.0,501102.0,405263.0,533714.0,399602.0,616804.0,740728.0,3490304.0,767424.0,1057661.0,322492.0,783267.0,2220309.0,282357.0,613178.0,220399.0,507834.0,915698.0,937547.0,332534.0,1263018.0,473005.0,555484.0,883282.0,713484.0,772057.0,597773.0,684649.0,1132580.0,777617.0,1632318.0,251927.0,1660104.0,3057527.0,1565614.0,2268108.0,1040661.0,715884.0,4726107.0,228213.0,3042767.0,4491017.0,386316.0,684972.0,774277.0,288923.0,2469486.0,980067.0,1055243.0,704597.0,827850.0,1625463.0,324176.0,434546.0,816630.0,1154982.0,649450.0,916585.0,3185741.0,537495.0,559135.0,898516.0,412737.0,941561.0,658110.0,1329529.0,1175809.0,4061016.0,301180.0,819984.0,1408527.0,265816.0,1178452.0,539496.0,1129860.0,625607.0,1401641.0,957039.0,373506.0,7855166.0,1833562.0,813741.0,2256841.0,985279.0,509042.0,774512.0,2702602.0,409932.0,537422.0,133918.0,800486.0,515091.0,589049.0,283318.0,724402.0,1576322.0,297304.0,754046.0,283953.0,916313.0,270604.0,623001.0,636322.0,774232.0,5388784.0,1326755.0,366859.0,2282379.0,1070254.0,934784.0,713416.0,756695.0,353768.0,667045.0,271373.0,331198.0,630278.0,5462554.0,1397306.0,1754696.0,658083.0,1154769.0,1789633.0,859267.0,925780.0,204347.0,359526.0,977748.0,631984.0,399309.0,635831.0,1094777.0,565176.0,1313795.0,1285768.0,901808.0,955703.0,11690602.0,705503.0,599875.0,556547.0,770556.0,608067.0,1738888.0,311927.0,682036.0,642546.0,1044293.0,1061029.0,472310.0,990962.0,656529.0,1075656.0,557722.0,1301729.0,408127.0,415972.0,606392.0,2130584.0,3310186.0,545417.0,1355467.0,343460.0,1381001.0,269729.0,776147.0,624193.0,1223678.0,1108945.0,2287439.0,261616.0,1225791.0,490301.0,2661888.0,1554396.0,2333082.0,949286.0,3682799.0,643847.0,695232.0,477135.0,804122.0,646830.0,1949995.0,966779.0,533387.0,501087.0,589714.0,1349921.0,418459.0,403204.0,268086.0,742907.0,544664.0,4514489.0,459039.0,835897.0,400605.0,1313891.0,562275.0,474847.0,708203.0,958601.0,876507.0,322345.0,186432.0,223961.0,774586.0,891627.0,1800463.0,610390.0,1737538.0,216272.0,1384726.0,1219020.0,889404.0,1379531.0,1243120.0,844832.0,443606.0,901996.0,291122.0,1047715.0,701072.0,5599693.0,415403.0,504782.0,739495.0,774532.0,627706.0,527736.0,785259.0,833019.0,941385.0,4028003.0,701299.0,358764.0,226394.0,660746.0,734632.0,591586.0,587760.0,284783.0,1106007.0,1513692.0,2544942.0,1868280.0,803161.0,2343603.0,3149236.0,267048.0,1846134.0,713501.0,885305.0,780403.0,333752.0,1143880.0,1369407.0,321323.0,644683.0,920141.0,249832.0,1273338.0,543009.0,702299.0,268632.0,299005.0,343939.0,601196.0,3034296.0,1936481.0,658456.0,712496.0,615143.0,684668.0,789113.0,589795.0,782511.0,543409.0,821794.0,4228846.0,623450.0,261465.0,584044.0,2964310.0,859900.0,644742.0,1340948.0,612839.0,512647.0,973286.0,1192648.0,1341764.0,645672.0,150418.0,668265.0,960700.0,185894.0,658361.0,1997751.0,3533842.0,1290178.0,604800.0,305194.0,593790.0,934576.0,669954.0,1225489.0,782006.0,641636.0,366727.0,1920915.0,329934.0,190739.0,670229.0,709112.0,530050.0,764343.0,231909.0,560953.0,598391.0,441081.0,2252704.0,647725.0,3216372.0,975871.0,525547.0,1092179.0,326173.0,508116.0,764275.0,1404952.0,817626.0,348915.0,789078.0,1775348.0,1262591.0,634536.0,435539.0,394459.0,1957267.0,1070233.0,718006.0,652682.0,1882448.0,574496.0,594079.0,3008500.0,1014763.0,1168250.0,1516393.0,2372837.0,2845831.0,1635931.0,959126.0,1423524.0,984410.0,694649.0,259903.0,1398562.0,485905.0,775578.0,760796.0,1099769.0,560310.0,610331.0,1384055.0,967323.0,719154.0,2091162.0,1052054.0,246678.0,3839495.0,400151.0,993928.0,1166575.0,9848455.0,1347832.0,821226.0,560740.0,243786.0,964509.0,973999.0,448328.0,782820.0,1002239.0,524624.0,343568.0,818801.0,476075.0,1301901.0,862407.0,327378.0,1177926.0,841507.0,255370.0,664127.0,321639.0,1496966.0,805612.0,610629.0,1011726.0,605909.0,391494.0,178202.0,1157200.0,581855.0,341367.0,1026017.0,864329.0,1035578.0,904502.0,768287.0,794084.0,902591.0,709250.0,891731.0,880721.0,667821.0,574972.0,718672.0,1009736.0,828346.0,613609.0,781958.0,272599.0,595838.0,2423919.0,1066423.0,801727.0,491990.0,1374481.0,2360187.0,861685.0,465070.0,957823.0,865843.0,739960.0,514350.0,1360848.0,692816.0,1811913.0,825459.0,772493.0,751043.0,303859.0,538432.0,453081.0,1019407.0,743912.0,305860.0,1016541.0,662801.0,670767.0,2022152.0,1657180.0,3230319.0,192040.0,780383.0,633554.0,352964.0,3551244.0,1403720.0,1062810.0,1023081.0,523100.0,686535.0,2599242.0,785264.0,514212.0,1580923.0,420362.0,3093451.0,696752.0,975280.0,588578.0,658160.0,1138633.0,3154868.0,316284.0,2163334.0,1361594.0,413131.0,1258955.0,1195931.0,1240683.0,591080.0,657708.0,684066.0,964910.0,1094500.0,862580.0,440628.0,4728830.0,942743.0,803756.0,1823333.0,1502190.0,268324.0,517547.0,1061258.0,1074579.0,138667.0,504075.0,690507.0,3693942.0,1626891.0,568608.0,1950298.0,10213055.0,656394.0,973764.0,790350.0,485260.0,2931273.0,4362967.0,819151.0,1170222.0,4228999.0,1510599.0,1342171.0,759907.0,416714.0,1148849.0,649937.0,296135.0,1153912.0,1922611.0,244045.0]}},"mlp":{"parameters":94959,"device":"NVIDIA GeForce GTX 1650","epochs":25},"acc2":{"groups":{"All single-property sales":{"n":39163,"r2":0.7006759112451089,"r2_lo":0.654315692117491,"r2_hi":0.7409081966020699,"median_ape_pct":14.519419198699987,"median_ape_lo":13.850608852667804,"median_ape_hi":15.183300098552674,"by_sale":{"r2_lo":0.681437983882281,"r2_hi":0.7213062274667497,"median_ape_lo":14.340865969840785,"median_ape_hi":14.686806009759696}},"One-family homes":{"n":8226,"r2":0.8594487799411089,"r2_lo":0.7905288145340886,"r2_hi":0.8933500723984423,"median_ape_pct":10.970456854523142,"median_ape_lo":10.386924786918785,"median_ape_hi":11.544509700869169,"by_sale":{"r2_lo":0.8270061718439634,"r2_hi":0.8881179943999846,"median_ape_lo":10.642948082605978,"median_ape_hi":11.23170859811563}},"Two-family homes":{"n":6005,"r2":0.7995462091770443,"r2_lo":0.7388231565651402,"r2_hi":0.837928171967953,"median_ape_pct":13.712362679703501,"median_ape_lo":13.102036655432881,"median_ape_hi":14.337670952657502,"by_sale":{"r2_lo":0.7687969260760353,"r2_hi":0.8261463857025736,"median_ape_lo":13.29924006431368,"median_ape_hi":14.07960719500332}},"Three-family homes":{"n":1454,"r2":0.6409189202373049,"r2_lo":0.4588317661834047,"r2_hi":0.7677312727431305,"median_ape_pct":15.275897842579154,"median_ape_lo":14.326958643055503,"median_ape_hi":16.531264308560736,"by_sale":{"r2_lo":0.4825873613899957,"r2_hi":0.7580381679609797,"median_ape_lo":14.665628285486413,"median_ape_hi":16.2905150680869}},"Condo apartments":{"n":8887,"r2":0.7672896092933625,"r2_lo":0.6910017894041894,"r2_hi":0.8429719776553727,"median_ape_pct":13.569208218996792,"median_ape_lo":12.59891380901546,"median_ape_hi":14.56268565594199,"by_sale":{"r2_lo":0.7389921809707876,"r2_hi":0.7931732934577662,"median_ape_lo":13.187316681380404,"median_ape_hi":13.913974864708596}},"Co-op apartments":{"n":11518,"r2":0.5941247114961983,"r2_lo":0.5603982881030724,"r2_hi":0.6425212174515865,"median_ape_pct":17.027724047514972,"median_ape_lo":15.826415887489299,"median_ape_hi":18.260903573919624,"by_sale":{"r2_lo":0.552384678063616,"r2_hi":0.6382667912331687,"median_ape_lo":16.65043554110233,"median_ape_hi":17.491580220450516}},"Bulk deals":{"n":4334,"r2":-0.1353138483737386,"r2_lo":-0.32336466650668727,"r2_hi":0.09557301087635293,"median_ape_pct":56.456456470936175,"median_ape_lo":49.021394763965496,"median_ape_hi":65.95372083480528,"by_sale":{"r2_lo":-0.16935671400087304,"r2_hi":-0.10526869072597154,"median_ape_lo":54.145187009206694,"median_ape_hi":57.892575391018525}},"All 2023 sales, bulk deals included":{"n":43497,"r2":0.40155818584621183,"r2_lo":0.25509853585181147,"r2_hi":0.555100090093901,"median_ape_pct":15.861615298809001,"median_ape_lo":15.105045529989265,"median_ape_hi":16.652466098240765,"by_sale":{"r2_lo":0.3772928466871231,"r2_hi":0.42584187377015537,"median_ape_lo":15.649754105728807,"median_ape_hi":16.082167180840994}}},"vt":{"xgb":{"r2_2022":0.6535422946292948,"r2_2023":0.637407664027533,"median_ape_2022":15.694709507042253,"median_ape_2023":15.47211475942783},"lgb":{"r2_2022":0.6655334813727933,"r2_2023":0.6631920912642504,"median_ape_2022":15.415962303363626,"median_ape_2023":15.372426955446677},"cb":{"r2_2022":0.66845367598214,"r2_2023":0.6497446439439706,"median_ape_2022":15.447137600623279,"median_ape_2023":15.53190982749728},"mlp":{"r2_2022":0.622110791541604,"r2_2023":0.5881714581859872,"median_ape_2022":16.257315340909045,"median_ape_2023":16.96073784722222},"blend":{"r2_2022":0.6747417992021807,"r2_2023":0.6648966143485815,"median_ape_2022":15.026936502115518,"median_ape_2023":15.043473083653094}},"text":{"bulk":"A sale counts as a bulk deal when the same price on the same date is recorded for more than one lot, or for more than one unit of the same lot, in the same tax block.","range":"Ranges are 95% intervals from 1,000 resamples of whole neighborhoods, since sales in the same neighborhood move together.","blend":"The blend (R\u00b2 0.665 on 2023) is the average of the tree models before the city-valuation adjustment; the final model (R\u00b2 0.701) adds that adjustment for condo, co-op, other properties. The 2022-vs-2023 comparison uses the blend because the adjustment is trained on 2022 sales and so has no untouched 2022 score.","exploration":"Before the final pipeline was fixed, 2023 results were looked at during exploration, and they influenced which features were built (previous sale, city valuations). The final pipeline then made every choice on 2022 sales and scored 2023 once. The blend scores R\u00b2 0.675 on 2022 and 0.665 on 2023, so there is no sign that the 2023 score was tuned upward."}}}</script>
+<script>
+{
+const D = JSON.parse(document.getElementById("payload").textContent);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fx = (v, d = 1) => v.toFixed(d);
+const num = v => Math.round(v).toLocaleString('en-US');
+const money = v => v >= 1e6 ? '$' + (v / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M' : '$' + Math.round(v / 1e3) + 'K';
+const tbl = (head, rows) => `<details><summary>Show the numbers</summary><div class="scroll"><table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+const set = (id, html) => { $(id).innerHTML = html; };
+const txt = (id, s) => { $(id).textContent = s; };
+// Horizontal bars: rows [{label, value, text, cls, tip}]
+const bars = (rows, max) => rows.map(r => { const w = r.value / max * 100; return `<div class="r" tabindex="0" data-tip="${esc(r.tip)}"><span class="lab">${esc(r.label)}</span><div class="track"><i class="bar ${r.cls}" style="width:${w}%"></i><b class="val" style="left:calc(${w}% + 6px)">${esc(r.text)}</b></div></div>`; }).join('');
+
+// ---------- derived numbers ----------
+const pre = D.pre, X = D.xgbCpu, base = X[0][1];
+const sp = X.map(r => base / r[1]);
+const at = t => X.find(r => r[0] === t)[1];
+const gpu1 = D.xgbGpu['1gpu'].time;
+const tc = D.torchCpu, tg = D.torchGpu;
+const cpuEpoch = Math.min(...Object.values(tc.ddp), ...Object.values(tc.fsdp2)) / 20;
+const gpu4Epoch = tg.ddp_4gpu / 10;
+const amd = (p, n) => 1 / ((1 - p) + p / n);
+let fitP = 0.5, best = Infinity;
+for (let p = 0.5; p < 0.9995; p += 0.0005) { const e = X.reduce((s, r, i) => s + (amd(p, r[0]) - sp[i]) ** 2, 0); if (e < best) { best = e; fitP = p; } }
+const stages = t => { const read = t.data_loading, write = t.save_data, clean = t.filtering + t.missing_values + t.date_conversion; return { read, write, clean, other: Math.max(0, t.total - read - write - clean) }; };
+
+// ---------- hero ----------
+const hero = [
+  ['PyTorch: 4 GPUs (DDP) vs the best CPU run, per epoch', cpuEpoch / gpu4Epoch, `${fx(gpu4Epoch)} s per epoch on 4 GPUs vs ${fx(cpuEpoch)} s on 16 CPU processes`],
+  ['XGBoost: 16 CPU threads vs 1', base / at(16), `${fx(at(16), 2)} s vs ${fx(base, 2)} s`],
+  ['PyTorch on CPU: 16 vs 4 processes (DDP)', tc.ddp[4] / tc.ddp[16], `${fx(tc.ddp[16] / 60)} min vs ${fx(tc.ddp[4] / 60)} min for 20 epochs`],
+  ['PyTorch: 4 GPUs vs 1 (DDP)', tg.single_gpu / tg.ddp_4gpu, `${fx(tg.ddp_4gpu)} s vs ${fx(tg.single_gpu)} s for 10 epochs`],
+  ['PyTorch: 4 GPUs vs 1 (FSDP2)', tg.single_gpu / tg.fsdp2_4gpu, `${fx(tg.fsdp2_4gpu)} s vs ${fx(tg.single_gpu)} s for 10 epochs`],
+  ['XGBoost: 1 GPU vs 1 CPU thread', base / gpu1, `${fx(gpu1, 2)} s vs ${fx(base, 2)} s`],
+  ['Preprocessing: joblib, 16 processes vs serial', pre.serial.total / pre.joblib.total, `${fx(pre.joblib.total)} s vs ${fx(pre.serial.total)} s`],
+  ['XGBoost: 1 GPU vs 16 CPU threads', at(16) / gpu1, `${fx(gpu1, 2)} s on the GPU vs ${fx(at(16), 2)} s on 16 threads`],
+  ['Preprocessing: Dask, 64 threads vs serial', pre.serial.total / pre.dask.total, `${fx(pre.dask.total)} s vs ${fx(pre.serial.total)} s`]
+];
+const lo = Math.log(0.2), hi = Math.log(16), pos = v => (Math.log(v) - lo) / (hi - lo) * 100, c1 = pos(1);
+set('hero', `<div class="div" style="--c:${c1}%">` + hero.map(([l, v, t]) => {
+  const up = v >= 1, left = up ? c1 : pos(v), w = Math.abs(pos(v) - c1);
+  return `<div class="r" tabindex="0" data-tip="${esc(t)}"><span class="lab">${esc(l)}</span><div class="track"><i class="bar ${up ? 'up' : 'dn'}" style="left:${left}%;width:${w}%"></i><b class="val" style="left:calc(${up ? pos(v) : c1}% + 6px)">${fx(v, v < 1 ? 2 : 1)}&times;</b></div></div>`;
+}).join('') + `<div class="r axis" aria-hidden="true"><span></span><div class="track">${[0.5, 1, 2, 4, 8].map(t => `<span style="left:${pos(t)}%">${t}&times;</span>`).join('')}</div></div></div>`
+  + tbl(['Experiment', 'Speedup', 'Times'], hero.map(([l, v, t]) => [l, fx(v, 2) + '×', t])));
+
+set('figs', [
+  [fx(sp[sp.length - 1]) + '×', `XGBoost speedup from 56 CPU threads. 16 threads already gave ${fx(base / at(16))}×.`],
+  [fx(cpuEpoch / gpu4Epoch) + '×', 'faster neural-network training per epoch on 4 GPUs than the best CPU setup'],
+  [fx(pre.dask.total / pre.serial.total) + '×', 'slower preprocessing with Dask than with plain pandas'],
+  ['R² ' + fx(D.improved.segments['One-family homes'].final.r2, 2), `on 2023 one-family home sales, typical error ${fx(D.improved.segments['One-family homes'].final.median_ape_pct)}%, after removing leaked features`]
+].map(([b, s]) => `<div><b>${b}</b><span>${esc(s)}</span></div>`).join(''));
+
+// ---------- data ----------
+const E = D.eda, yrs = E.years;
+txt('dataText', `The raw file held ${num(D.rawRows)} sales. Removing missing and zero prices and sales outside $100K–$20M left ${num(D.clean.rows_in)}. The processed file also repeated most 2022–2023 sales; removing ${num(D.clean.duplicates_removed)} duplicate records left ${num(E.rows)} unique sales. Feature engineering grew the ${D.features.original_columns} original columns to ${D.features.total_features}.`);
+const ymax = Math.max(...yrs.map(y => y[1]));
+set('sales', `<div class="cols">${yrs.map(([y, n]) => `<i class="${y <= 2021 ? 'a' : 'b'}" style="height:${n / ymax * 100}%" tabindex="0" data-tip="${y}: ${num(n)} sales${y === 2022 ? ' (validation)' : y === 2023 ? ' (test)' : ''}"></i>`).join('')}</div><div class="xl" aria-hidden="true">${yrs.map(([y], i) => y % 5 === 3 ? `<span style="grid-column:${i + 1}">${y}</span>` : '').join('')}</div>`
+  + tbl(['Year', 'Sales', 'Median price'], yrs.map(([y, n, m]) => [y, num(n), '$' + num(m)])));
+const B = E.boroughs, bmaxN = Math.max(...B.map(b => b[1])) * 1.45, bmaxP = Math.max(...B.map(b => b[2])) * 1.45;
+set('boro', `<div class="r hd"><span>Borough</span><span>Sales</span><span>Median price</span></div>` + B.map(([n, c, m]) => `<div class="r" tabindex="0" data-tip="${esc(n)}: ${num(c)} sales, median $${num(m)}"><span class="lab">${esc(n)}</span><div class="track"><i class="bar a" style="width:${c / bmaxN * 100}%"></i><b class="val" style="left:calc(${c / bmaxN * 100}% + 6px)">${fx(c / 1e3, 0)}K</b></div><div class="track"><i class="bar a" style="width:${m / bmaxP * 100}%"></i><b class="val" style="left:calc(${m / bmaxP * 100}% + 6px)">${money(m)}</b></div></div>`).join(''));
+
+// SVG helpers
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, text) => `<${tag} ${Object.entries(attrs).map(([k, v]) => `${k}="${esc(v)}"`).join(' ')}>${text == null ? '' : esc(text)}</${tag}>`;
+
+const drawPrice = () => {
+  const s = $('price'), W = s.clientWidth || 600, H = 220, m = { l: 48, r: 56, t: 12, b: 28 };
+  const x = y => m.l + (y - 2003) / 20 * (W - m.l - m.r), y = v => H - m.b - v / 1e6 * (H - m.t - m.b);
+  let g = '';
+  [0, 250e3, 500e3, 750e3, 1e6].forEach(v => { g += el('line', { class: v ? 'gl' : 'ax', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }) + el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, v ? money(v) : '$0'); });
+  [2003, 2008, 2013, 2018, 2023].forEach(t => { g += el('text', { x: x(t), y: H - 8, 'text-anchor': 'middle' }, t); });
+  g += el('polyline', { points: yrs.map(([t, , v]) => `${x(t)},${y(v)}`).join(' '), fill: 'none', stroke: 'var(--a)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+  const f = yrs[0], l = yrs[yrs.length - 1], pk = yrs.reduce((a, b) => b[2] > a[2] ? b : a);
+  [f, pk].forEach(p => { g += el('circle', { cx: x(p[0]), cy: y(p[2]), r: 4, fill: 'var(--a)', stroke: 'var(--bg)', 'stroke-width': 2 }); });
+  g += el('text', { x: x(f[0]) + 8, y: y(f[2]) + 18, style: 'fill:var(--ink)' }, money(f[2]));
+  g += el('text', { x: x(pk[0]), y: y(pk[2]) - 10, 'text-anchor': 'middle', style: 'fill:var(--ink)' }, money(pk[2]) + ' in ' + pk[0]);
+  const step = (W - m.l - m.r) / 20;
+  yrs.forEach(([t, , v]) => { g += el('rect', { x: x(t) - step / 2, y: m.t, width: step, height: H - m.t - m.b, fill: 'transparent', 'data-tip': `${t}: median $${num(v)}` }); });
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('height', H); s.innerHTML = g;
+};
+
+// ---------- preprocessing ----------
+const P = [['Serial pandas', pre.serial], ['joblib, 16 processes', pre.joblib], ['Dask, 16 workers × 4 threads', pre.dask]];
+const pmax = Math.max(...P.map(p => p[1].total)) * 1.18;
+set('pre', P.map(([l, t]) => { const s = stages(t), w = t.total / pmax * 100;
+  return `<div class="r" tabindex="0" data-tip="${esc(`${l}: read ${fx(s.read)} s, clean ${fx(s.clean)} s, write ${fx(s.write)} s, other ${fx(s.other)} s`)}"><span class="lab">${esc(l)}</span><div class="track"><div class="seg" style="width:${w}%"><i class="a" style="flex:${s.read}"></i><i class="b" style="flex:${s.clean}"></i><i class="a" style="flex:${s.write}"></i><i class="m" style="flex:${s.other}"></i></div><b class="val" style="left:calc(${w}% + 6px)">${fx(t.total)} s</b></div></div>`; }).join('')
+  + tbl(['Method', 'Read', 'Clean', 'Write', 'Other', 'Total'], P.map(([l, t]) => { const s = stages(t); return [l, fx(s.read), fx(s.clean), fx(s.write), fx(s.other), fx(t.total)]; })));
+const ss = stages(pre.serial), ds = stages(pre.dask);
+txt('preText', `In the serial run, reading and writing the CSV took ${fx(ss.read + ss.write)} of ${fx(pre.serial.total)} seconds and cleaning took ${fx(ss.clean)}. joblib with 16 processes saved ${fx(pre.serial.total - pre.joblib.total)} seconds. Dask took ${fx(pre.dask.total)} seconds: filling missing values alone took ${fx(pre.dask.missing_values)} s against ${fx(pre.serial.missing_values)} s in pandas.`);
+
+// ---------- XGBoost CPU + Amdahl ----------
+txt('xgbText', `Training 100 trees took ${fx(base, 2)} s on one thread and ${fx(at(16), 2)} s on 16, a ${fx(base / at(16), 2)}× speedup. Going to 56 threads barely moved it: ${fx(at(56), 2)} s.`);
+set('xgbStat', [[`${fx(fitP * 100, 0)}%`, 'of the work runs in parallel, by best fit'], [`${fx(1 / (1 - fitP))}×`, 'ceiling that this predicts'], [`${fx(sp[sp.length - 1] / 56 * 100, 0)}%`, 'parallel efficiency at 56 threads']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join(''));
+txt('amdNote', `The report quoted 93% parallel and a 14× ceiling. A 93% curve predicts ${fx(amd(0.93, 56))}× at 56 threads, far above the measured ${fx(sp[sp.length - 1], 2)}×, so the fitted ${fx(fitP * 100, 0)}% is the better estimate.`);
+set('amdTable', tbl(['Threads', 'Time (s)', 'Speedup', 'Efficiency'], X.map((r, i) => [r[0], fx(r[1], 2), fx(sp[i], 2) + '×', fx(sp[i] / r[0] * 100, 0) + '%'])));
+const pin = $('p');
+pin.value = fx(fitP * 100, 1);
+const drawAmd = () => {
+  const p = +pin.value / 100, s = $('amd'), W = s.clientWidth || 600, H = 300, m = { l: 36, r: 16, t: 12, b: 34 }, ymax = 12;
+  const x = n => m.l + Math.log2(n) / 6 * (W - m.l - m.r), y = v => H - m.b - Math.min(v, ymax) / ymax * (H - m.t - m.b);
+  let g = '';
+  for (let v = 0; v <= ymax; v += 2) g += el('line', { class: v ? 'gl' : 'ax', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }) + el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, v + '×');
+  [1, 4, 8, 16, 32, 56].forEach(n => { g += el('text', { x: x(n), y: H - 12, 'text-anchor': 'middle' }, n); });
+  g += el('text', { x: W - m.r, y: H - 12 + 14, 'text-anchor': 'end' }, 'CPU threads (log scale)');
+  const curve = f => { const pts = []; for (let k = 0; k <= 120; k++) { const n = Math.min(2 ** (k / 20), 56), v = f(n); pts.push(`${x(n)},${y(v)}`); if (v > ymax || n === 56) break; } return pts.join(' '); };
+  g += el('polyline', { points: curve(n => n), fill: 'none', stroke: 'var(--mute)', 'stroke-width': 2 });
+  g += el('polyline', { points: curve(n => amd(p, n)), fill: 'none', stroke: 'var(--ink2)', 'stroke-width': 2, 'stroke-dasharray': '6 5' });
+  g += el('polyline', { points: X.map((r, i) => `${x(r[0])},${y(sp[i])}`).join(' '), fill: 'none', stroke: 'var(--a)', 'stroke-width': 2 });
+  X.forEach((r, i) => { g += el('circle', { cx: x(r[0]), cy: y(sp[i]), r: 5, fill: 'var(--a)', stroke: 'var(--bg)', 'stroke-width': 2 }); });
+  const li = X.length - 1;
+  g += el('text', { x: x(56) - 8, y: y(sp[li]) + 22, 'text-anchor': 'end', style: 'fill:var(--ink);font-weight:600' }, fx(sp[li], 2) + '× measured');
+  X.forEach((r, i) => { g += el('circle', { cx: x(r[0]), cy: y(sp[i]), r: 14, fill: 'transparent', tabindex: 0, 'data-tip': `${r[0]} thread${r[0] > 1 ? 's' : ''}: ${fx(sp[i], 2)}× measured, ${fx(amd(p, r[0]), 2)}× predicted at p = ${pin.value}%` }); });
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('height', H); s.innerHTML = g;
+  $('pout').textContent = (+pin.value).toFixed(1) + '%';
+  txt('pread', `At p = ${(+pin.value).toFixed(1)}%, Amdahl's law predicts ${fx(amd(p, 56), 2)}× at 56 threads and a ceiling of ${fx(1 / (1 - p))}× however many cores you add. Measured at 56 threads: ${fx(sp[li], 2)}×.`);
+};
+pin.addEventListener('input', drawAmd);
+$('fit').addEventListener('click', () => { pin.value = fx(fitP * 100, 1); drawAmd(); });
+
+// ---------- CPU vs GPU ----------
+const xt = [...X.map(r => ({ label: `CPU, ${r[0]} thread${r[0] > 1 ? 's' : ''}`, value: r[1], cls: 'a' })), { label: 'GPU, one Tesla P100', value: gpu1, cls: 'b' }]
+  .sort((a, b) => b.value - a.value).map(r => ({ ...r, text: fx(r.value, 2) + ' s', tip: `${r.label}: ${fx(r.value, 2)} s` }));
+set('xgbTime', bars(xt, Math.max(...xt.map(r => r.value)) * 1.2) + tbl(['Device', 'Training time (s)'], xt.map(r => [r.label, fx(r.value, 2)])));
+txt('gpuText', `A Tesla P100 trained the same 100 trees in ${fx(gpu1, 2)} s: ${fx(base / gpu1, 2)}× faster than one CPU thread, but ${fx(gpu1 / at(16), 1)}× slower than 16 threads. With 100 shallow trees there is too little work to keep a GPU busy, so fixed overheads dominate.`);
+txt('gpuNote', `The "2 GPU" and "4 GPU" runs (${fx(D.xgbGpu['2gpu'].time, 2)} s and ${fx(D.xgbGpu['4gpu'].time, 2)} s) ran on a single device: XGBoost needs Dask to train across several GPUs. They returned identical predictions, so they aren't shown as multi-GPU results.`);
+
+// ---------- PyTorch ----------
+const cpuR = [4, 16, 32, 56].map(n => ({ label: `${n} processes`, d: tc.ddp[n] / 20, f: tc.fsdp2[n] / 20 }));
+const gpuR = [{ label: '1 GPU', one: tg.single_gpu / 10 }, { label: '2 GPUs', d: tg.ddp_2gpu / 10, f: tg.fsdp2_2gpu / 10 }, { label: '4 GPUs', d: tg.ddp_4gpu / 10, f: tg.fsdp2_4gpu / 10 }];
+const pair = (rows) => { const max = Math.max(...rows.flatMap(r => [r.d || 0, r.f || 0, r.one || 0])) * 1.3;
+  return rows.map(r => { const w = v => v / max * 100;
+    const inner = r.one != null
+      ? `<i class="bar m" style="width:${w(r.one)}%"></i><b class="val" style="left:calc(${w(r.one)}% + 6px)">${fx(r.one)} s</b>`
+      : `<i class="bar a" style="width:${w(r.d)}%"></i><b class="val" style="left:calc(${w(r.d)}% + 6px)">${fx(r.d)} s</b><i class="bar b s2" style="width:${w(r.f)}%"></i><b class="val s2" style="left:calc(${w(r.f)}% + 6px)">${fx(r.f)} s</b>`;
+    const tip = r.one != null ? `${r.label}: ${fx(r.one)} s per epoch` : `${r.label}: DDP ${fx(r.d)} s, FSDP2 ${fx(r.f)} s per epoch`;
+    return `<div class="r${r.one != null ? '' : ' pair'}" tabindex="0" data-tip="${esc(tip)}"><span class="lab">${esc(r.label)}</span><div class="track">${inner}</div></div>`; }).join(''); };
+set('tcpu', pair(cpuR)); set('tgpu', pair(gpuR));
+set('torchTable', tbl(['Setup', 'DDP (s/epoch)', 'FSDP2 (s/epoch)'], [...cpuR.map(r => ['CPU, ' + r.label, fx(r.d), fx(r.f)]), ...gpuR.map(r => r.one != null ? ['GPU, 1 GPU (plain)', fx(r.one), '–'] : ['GPU, ' + r.label, fx(r.d), fx(r.f)])]));
+txt('torchText', `At 4 CPU processes FSDP2 was slightly faster (${fx(tc.fsdp2[4] / 20)} vs ${fx(tc.ddp[4] / 20)} s per epoch), but DDP pulled ahead from 16 processes on and was fastest there (${fx(tc.ddp[16] / 60)} minutes for 20 epochs). More processes made it slower: 56 took ${fx((tc.ddp[56] / tc.ddp[16] - 1) * 100, 0)}% longer than 16. On GPU, DDP scaled to ${fx(tg.single_gpu / tg.ddp_4gpu, 2)}× on 4 GPUs (${fx(tg.single_gpu / tg.ddp_4gpu / 4 * 100, 0)}% efficiency), at ${fx(gpu4Epoch)} s per epoch against ${fx(cpuEpoch)} s for the best CPU run.`);
+
+// ---------- tuning ----------
+const G = [['Tree depth', 'max_depth', [5, 7, 9]], ['Learning rate', 'learning_rate', [0.01, 0.1, 0.2]], ['Trees', 'n_estimators', [50, 100, 200]], ['Min child weight', 'min_child_weight', [1, 3, 5]]];
+set('grid', G.map(([l, k, vs]) => `<div class="g"><span class="lab">${l}</span>${vs.map(v => `<span class="chip${D.hpo.best_params[k] === v ? ' on' : ''}">${v}</span>`).join('')}</div>`).join(''));
+set('hpoStat', [[fx(D.hpo.time_s / 60) + ' min', 'total on one Tesla P100'], [fx(D.hpo.time_s / 405) + ' s', 'per model fit'], ['81 × 5', 'combinations × folds']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join(''));
+
+// ---------- accuracy ----------
+const IM = D.improved, PR = IM.progression, LK = IM.leaky, SEG = IM.segments, CL = D.clean, A2 = D.acc2, BG = A2.groups;
+const rg = g => `${(g.r2 < 0 ? '−' : '') + fx(Math.abs(g.r2), 2)} (${(g.r2_lo < 0 ? '−' : '') + fx(Math.abs(g.r2_lo), 2)}${g.r2_lo < 0 ? ' to ' : '–'}${fx(g.r2_hi, 2)})`;
+const eg = g => `${fx(g.median_ape_pct)}% (${fx(g.median_ape_lo)}–${fx(g.median_ape_hi)}%)`;
+const r2t = v => (v < 0 ? '−' : '') + fx(Math.abs(v), 2);
+const STEPS = [
+  ['Original features (leaked, not valid)', LK, 'm', 'Rebuilds the sale price from its inputs; scored on the original, duplicated 2023 rows'],
+  ['First leak-free model', PR.first_leak_free_model.single, 'm', 'Original 21 columns minus the leaked ones, no cleaning'],
+  ['XGBoost, laptop GPU', PR.xgb.single, 'a', ''],
+  ['LightGBM', PR.lgb.single, 'a', ''],
+  ['CatBoost', PR.cb.single, 'a', ''],
+  ['PyTorch network, laptop GPU', PR.mlp.single, 'a', ''],
+  ['Blend, before the city-valuation adjustment', PR.blend.single, 'a', `Weights: ${Object.entries(IM.blend_weights).map(([k, v]) => ({ xgb: 'XGBoost', lgb: 'LightGBM', cb: 'CatBoost', mlp: 'PyTorch' }[k]) + ' ' + v).join(', ')}`],
+  ['Final: blend + city-valuation adjustment', PR.final.single, 'a', IM.valuation_adjustment_groups.length ? 'Valuation adjustment used for: ' + IM.valuation_adjustment_groups.join(', ') : 'Valuation adjustment did not help on 2022, so not used']
+];
+set('acc', bars(STEPS.map(([l, r, c, n]) => ({ label: l, value: Math.max(0, r.r2), cls: c, text: 'R² ' + r2t(r.r2), tip: `${l}: R² ${r2t(r.r2)}, typical error ${fx(r.median_ape_pct)}%, ${fx(r.within20_pct ?? r.within_20pct, 0)}% within 20%${n ? '. ' + n : ''}` })), 1.25)
+  + tbl(['Model', 'R²', 'R² (log price)', 'Typical error', 'Within 20%'], STEPS.map(([l, r]) => [l, r2t(r.r2), r.r2_log != null ? r2t(r.r2_log) : '–', fx(r.median_ape_pct) + '%', fx(r.within20_pct ?? r.within_20pct, 0) + '%'])));
+const segRows = Object.entries(SEG);
+set('segs', segRows.map(([n, v]) => { const w = x => Math.max(0, x) / 1.25 * 100, a = v.first_leak_free_model.r2, f = v.final.r2;
+  return `<div class="r pair" tabindex="0" data-tip="${esc(`${n}: R² ${r2t(a)} → ${rg(BG[n])}, typical error ${fx(v.first_leak_free_model.median_ape_pct)}% → ${eg(BG[n])} (${num(v.final.n)} sales; 95% ranges)`)}"><span class="lab">${esc(n)}</span><div class="track"><i class="bar m" style="width:${w(a)}%"></i><b class="val" style="left:calc(${w(a)}% + 6px)">${r2t(a)}</b><i class="bar a s2" style="width:${w(f)}%"></i><b class="val s2" style="left:calc(${w(f)}% + 6px)">${r2t(f)}</b></div></div>`; }).join('')
+  + tbl(['Property type', '2023 sales', 'R² before', 'R² final (95% range)', 'Typical error (95% range)', 'Within 20%'], segRows.map(([n, v]) => [n, num(v.final.n), r2t(v.first_leak_free_model.r2), rg(BG[n]), eg(BG[n]), fx(v.final.within20_pct, 0) + '%'])));
+const VTN = { xgb: 'XGBoost', lgb: 'LightGBM', cb: 'CatBoost', mlp: 'PyTorch network', blend: 'Blend' };
+set('vt', `<div class="scroll"><table><thead><tr><th>Model</th><th>2022 R²</th><th>2023 R²</th></tr></thead><tbody>${Object.entries(A2.vt).map(([k, v]) => `<tr><td>${esc(VTN[k])}</td><td>${fx(v.r2_2022, 3)}</td><td>${fx(v.r2_2023, 3)}</td></tr>`).join('')}</tbody></table></div>`);
+txt('explNote', A2.text.exploration);
+txt('blendNote', A2.text.blend);
+txt('leakText', `Ten engineered features were built from the sale price itself, or from averages that included the 2022–2023 test years: price per square foot, price compared with the borough average and so on. With them, XGBoost scored R² ${fx(LK.r2, 3)}. That isn't prediction; for every row, two of the inputs multiply back to the exact sale price. We removed them, then rebuilt the model honestly:`);
+const d23 = CL.duplicates_by_year['2023'] || 0, bulk23 = CL.bulk_share_by_year_pct['2023'];
+set('changes', [
+  ['Cleaned the data', `Removed ${num(CL.duplicates_removed)} duplicate records (${num(d23)} of them in 2023), merged ${CL.class_labels_before} building-class labels into ${CL.class_codes_after} classes, fixed condo and co-op square footage, and set aside bulk deals (${fx(bulk23)}% of 2023 sales), where one price covers several units.`],
+  ['Added leak-free features', 'The previous sale of the same property, the neighborhood\'s median price over the past 12 months, the building and tax class at the time of sale, and the city\'s published valuation for 2022–2023 sales. Each uses only information from before the sale.'],
+  ['Trained better models', `XGBoost and a ${num(D.mlp.parameters)}-parameter PyTorch network on a laptop GeForce GTX 1650, plus LightGBM and CatBoost, blended with weights chosen on 2022 sales${IM.blend_weights.mlp === 0 ? ' (the network got no weight: the tree models were better)' : ''}. The final pipeline scored 2023 once, at the end (see how 2023 was used, below the 2022-vs-2023 table).`]
+].map(([h, p]) => `<div><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join(''));
+const F = PR.final.single, one = SEG['One-family homes'].final;
+txt('leakBox', `On 2023 single-property sales the final model reaches R² ${fx(BG['All single-property sales'].r2, 2)} (95% range ${fx(BG['All single-property sales'].r2_lo, 2)}–${fx(BG['All single-property sales'].r2_hi, 2)}; ${fx(F.r2_log, 2)} on log prices), with a typical error of ${eg(BG['All single-property sales'])} and ${fx(F.within20_pct, 0)}% of sales within 20% of the price. For one-family homes: R² ${rg(BG['One-family homes'])}, typical error ${eg(BG['One-family homes'])}.`);
+txt('scopeText', `“Single-property” means bulk deals are left out of training and of these scores. ${A2.text.bulk} ${A2.text.range}`);
+txt('limitText', `Two groups stay hard. Bulk deals (${num(PR.final.bulk.n)} sales in 2023) record one price for several units, so no unit-level price exists to predict: their typical error is ${fx(PR.final.bulk.median_ape_pct)}%. Co-op apartments have no unit size in public data (R² ${fx(SEG['Co-op apartments'].final.r2, 2)}). Across all 2023 sales, bulk deals included, R² is ${rg(BG['All 2023 sales, bulk deals included'])}.`);
+txt('scatCap', `${num(IM.sample.actual.length)} randomly chosen 2023 single-property sales, log scales. Points on the diagonal are exact predictions.`);
+const drawScat = () => {
+  const s = $('scat'), W = s.clientWidth || 500, H = Math.min(W, 380), m = { l: 52, r: 12, t: 8, b: 40 };
+  const lo = Math.log10(8e4), hi = Math.log10(2.5e7), sc = (v, a, b) => a + (Math.log10(Math.min(Math.max(v, 8e4), 2.5e7)) - lo) / (hi - lo) * (b - a);
+  const x = v => sc(v, m.l, W - m.r), y = v => sc(v, H - m.b, m.t);
+  let g = '';
+  [1e5, 1e6, 1e7].forEach(v => { g += el('line', { class: 'gl', x1: m.l, x2: W - m.r, y1: y(v), y2: y(v) }) + el('line', { class: 'gl', y1: m.t, y2: H - m.b, x1: x(v), x2: x(v) }) + el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }, money(v)) + el('text', { x: x(v), y: H - m.b + 18, 'text-anchor': 'middle' }, money(v)); });
+  g += el('text', { x: W - m.r, y: H - 4, 'text-anchor': 'end' }, 'Actual sale price');
+  g += el('text', { x: m.l + 4, y: m.t + 12 }, 'Predicted');
+  g += IM.sample.actual.map((a, i) => `<circle cx="${x(a).toFixed(1)}" cy="${y(IM.sample.predicted[i]).toFixed(1)}" r="2.5" fill="var(--a)" fill-opacity=".35"/>`).join('');
+  g += el('line', { x1: x(8e4), y1: y(8e4), x2: x(2.5e7), y2: y(2.5e7), stroke: 'var(--ink)', 'stroke-width': 1.5 });
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('height', H); s.innerHTML = g;
+};
+const BE = Object.entries(IM.boroughs).sort((a, b) => a[1].median_ape_pct - b[1].median_ape_pct);
+set('boroErr', bars(BE.map(([n, b]) => ({ label: n, value: b.median_ape_pct, cls: 'a', text: fx(b.median_ape_pct) + '%', tip: `${n}: typical error ${fx(b.median_ape_pct)}%, R² ${r2t(b.r2)}, ${num(b.n)} sales in 2023` })), Math.max(...BE.map(([, b]) => b.median_ape_pct)) * 1.35)
+  + tbl(['Borough', '2023 sales', 'Typical error', 'Within 20%', 'R²'], BE.map(([n, b]) => [n, num(b.n), fx(b.median_ape_pct) + '%', fx(b.within20_pct, 0) + '%', r2t(b.r2)])));
+txt('mlpText', `Without the leaked features, a larger version of this network, with learned embeddings for neighborhood, ZIP and building class (${num(D.mlp.parameters)} parameters), was retrained on a laptop GeForce GTX 1650. It scores R² ${fx(PR.mlp.single.r2, 2)} on 2023 single-property sales; see Accuracy below.`);
+
+// ---------- lessons ----------
+set('ls', [
+  [fx(pre.dask.total / pre.serial.total) + '× slower', 'Find the bottleneck first', 'Preprocessing was mostly file reading and writing. Dask added scheduling overhead and lost to plain pandas.'],
+  [fx(1 / (1 - fitP)) + '× ceiling', 'Expect a ceiling', `About ${fx((1 - fitP) * 100, 0)}% of XGBoost's work stayed serial, which caps speedup near ${fx(1 / (1 - fitP))}×. We reached ${fx(sp[sp.length - 1], 1)}×.`],
+  [fx(cpuEpoch / gpu4Epoch) + '× faster', 'GPUs need enough work', `A GPU was ${fx(gpu1 / at(16), 1)}× slower than 16 CPU threads on 100 small trees, but 4 GPUs trained the neural network ${fx(cpuEpoch / gpu4Epoch)}× faster per epoch.`],
+  ['14,465 parameters', 'Match the method to the model', 'FSDP2 is built for models too big for one device. On our small network, DDP was faster everywhere except at 4 CPU processes, and its lead grew with more workers.'],
+  ['R² ' + fx(LK.r2, 3) + ' → ' + fx(F.r2, 2), 'Check features for leakage', `Features built from the target made accuracy look near-perfect. After removing them, cleaning duplicates and adding honest features, the model predicts one-family homes with R² ${fx(one.r2, 2)}.`]
+].map(([b, h, p]) => `<div><b>${esc(b)}</b><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join(''));
+
+// ---------- notes ----------
+set('notes', [
+  `Amdahl's law: the report gives 93% parallel and a 14× ceiling. Fitting the measured speedups gives ${fx(fitP * 100, 0)}% and ${fx(1 / (1 - fitP))}×.`,
+  'XGBoost "multi-GPU": the 2 and 4 GPU runs used one device, as their identical predictions show.',
+  'PyTorch accuracy per GPU count: the saved figures came from separate single-GPU retrains, not from the DDP or FSDP2 models, so this page doesn\'t compare them.',
+  `Tuning: the saved run found depth 9, learning rate 0.1, 100 trees and min child weight 5, with a test error of $${num(D.hpo.test_mae)} and a cross-validation error of $${num(D.hpo.best_cv_mae)}. The slides list 200 trees, min child weight 3 and $24,621, which match no saved result, and the report calls the $${num(D.hpo.test_mae)} test error a cross-validation error.`,
+  'Library versions: the report says XGBoost 3.1.1 and PyTorch 2.8; the run logs show 2.1.4 and 2.5.1.',
+  `Rows and threads: the filtered dataset has ${num(D.clean.rows_in)} rows, not 1,305,946, and the Dask run used 16 workers × 4 threads = 64 threads.`,
+  `Duplicates: the processed file repeated most 2022–2023 sales (2023 had 99,973 rows but ${num(IM.test_rows)} unique sales). The speed results were measured on the original ${num(D.clean.rows_in)} rows, which doesn't change what they show; all accuracy results here use the de-duplicated data.`,
+  `Accuracy: every R² above 0.99 in the report and slides comes from the leaked features described above. The PyTorch R² of 0.999 has the same cause.`
+].map(s => `<li>${esc(s)}</li>`).join(''));
+
+// ---------- drawing, tooltips ----------
+const draws = [['price', drawPrice], ['amd', drawAmd], ['scat', drawScat]];
+const ro = new ResizeObserver(entries => { for (const e of entries) { const d = draws.find(([id]) => id === e.target.id); if (d) d[1](); } });
+draws.forEach(([id]) => ro.observe($(id)));
+const tip = $('tip');
+const showTip = (t, cx, cy) => { tip.textContent = t; tip.style.opacity = 1; const r = tip.getBoundingClientRect(); tip.style.left = Math.max(8, Math.min(cx + 14, innerWidth - r.width - 8)) + 'px'; tip.style.top = Math.max(8, cy - r.height - 12) + 'px'; };
+document.addEventListener('pointermove', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) showTip(t.getAttribute('data-tip'), e.clientX, e.clientY); else tip.style.opacity = 0; });
+document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) { const r = t.getBoundingClientRect(); showTip(t.getAttribute('data-tip'), r.left + r.width / 2, r.top); } else tip.style.opacity = 0; });
+document.addEventListener('focusout', () => { tip.style.opacity = 0; });
+addEventListener('scroll', () => { tip.style.opacity = 0; }, { passive: true });
+}
+</script>
+</body>
+</html>

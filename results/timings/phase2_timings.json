@@ -1,0 +1,41 @@
+{
+  "phase": "phase2_feature_engineering",
+  "timestamp": "2025-12-06T16:38:29.335782",
+  "timings": {
+    "data_loading": 4.326929569244385,
+    "temporal_features": 0.21123385429382324,
+    "size_features": 0.05069708824157715,
+    "location_aggregations": 0.2767038345336914,
+    "derived_features": 0.025580644607543945,
+    "save_data": 24.07563877105713,
+    "total": 30.832865238189697
+  },
+  "features_created": [
+    "SALE_YEAR",
+    "SALE_MONTH",
+    "SALE_QUARTER",
+    "SALE_DAY_OF_WEEK",
+    "SALE_DAY_OF_YEAR",
+    "PROPERTY_AGE",
+    "PRICE_PER_SQFT",
+    "PRICE_PER_UNIT",
+    "LAND_TO_BUILDING_RATIO",
+    "COMMERCIAL_RATIO",
+    "BOROUGH_AVG_PRICE",
+    "NEIGHBORHOOD_AVG_PRICE",
+    "ZIP_AVG_PRICE",
+    "BUILDING_CLASS_AVG_PRICE",
+    "PRICE_VS_NEIGHBORHOOD",
+    "PRICE_VS_BOROUGH",
+    "PRICE_VS_ZIP",
+    "IS_UNDERVALUED"
+  ],
+  "dataset_info": {
+    "rows": 1310946,
+    "columns": 39,
+    "original_columns": 21,
+    "new_features": 18,
+    "total_features": 39,
+    "output_size_mb": 478.85076332092285
+  }
+}

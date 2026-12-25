@@ -1,0 +1,13 @@
+{
+  "method": "GridSearchCV GPU",
+  "time_s": 2047.682032585144,
+  "best_params": {
+    "learning_rate": 0.1,
+    "max_depth": 9,
+    "min_child_weight": 5,
+    "n_estimators": 100
+  },
+  "best_cv_mae": 17193.604951298148,
+  "test_mae": 25047.880011978235,
+  "test_r2": 0.9959522492301767
+}

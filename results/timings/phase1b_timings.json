@@ -1,0 +1,30 @@
+{
+  "phase": "phase1b_cpu_dask",
+  "timestamp": "2025-12-06T16:37:34.346694",
+  "timings": {
+    "data_loading": 8.507469892501831,
+    "filtering": 17.295016050338745,
+    "missing_values": 52.13301634788513,
+    "date_conversion": 0.006181955337524414,
+    "save_data": 29.573005199432373,
+    "total": 107.52425813674927
+  },
+  "dask_config": {
+    "n_workers": 16,
+    "threads_per_worker": 4,
+    "total_threads": 64,
+    "blocksize": "25MB",
+    "imputation_method": "mean"
+  },
+  "comparison": {
+    "phase1a_time": 25.05115032196045,
+    "phase1b_time": 107.52425813674927,
+    "speedup": 0.23298138258345774,
+    "efficiency_percent": 0.3640334102866527
+  },
+  "dataset_info": {
+    "final_rows": 1310946,
+    "output_size_mb": 232.9137954711914
+  },
+  "notes": "Used mean instead of median for missing value imputation due to Dask limitations with median_approximate()"
+}
