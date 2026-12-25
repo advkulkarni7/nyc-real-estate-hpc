@@ -3,6 +3,8 @@
 Course project for **CSYE 7105** at Northeastern University.
 Team 20: **Sandigaru Vikram Reddy** and **Kulkarni Advait**. Instructor: Prof. Handan Liu.
 
+**Project page with interactive charts: https://advkulkarni7.github.io/nyc-real-estate-hpc/**
+
 We took one machine-learning pipeline, predicting New York City property sale prices from 1.3 million sales
 (2003–2023), and timed it from plain pandas up to a 56-core CPU node and four NVIDIA Tesla P100 GPUs. The
 question: **when does parallelism actually pay off?**
